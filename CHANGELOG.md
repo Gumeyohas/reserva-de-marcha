@@ -1,0 +1,17 @@
+# Changelog
+
+Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versionamento [SemVer](https://semver.org/lang/pt-BR/).
+
+## [0.1.0] — 2026-11-04
+
+### Módulo 1 — Base
+
+- Projeto Next.js 16 + TypeScript, PWA instalável, tema claro/escuro.
+- Banco: instituições, contas, categorias (com subcategorias) e log de auditoria. Valores em centavos.
+- Tipos de conta separam dinheiro livre de benefícios (VR, VT, auxílio-saúde), cartões e investimentos.
+- Estrutura inicial: Bradesco, Nubank, XP, Pluxee e 23 categorias (com subcategorias), sem valores financeiros.
+- Categorias marcadas como essenciais (base da reserva de emergência); arquivar em vez de apagar.
+- Login restrito a um único e-mail; sessão em cookie httpOnly; RLS no Supabase.
+- Cabeçalhos de segurança (CSP, HSTS, X-Frame-Options, Referrer-Policy, Permissions-Policy).
+- Mascote em pixel art com estados trabalhando, pensando e comemorando.
+- 33 testes automatizados.

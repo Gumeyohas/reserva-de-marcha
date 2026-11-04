@@ -1,0 +1,125 @@
+@import "tailwindcss";
+
+/* Paleta Reserva de Marcha — 60% areia · 30% tinta · 10% petróleo; âmbar só para alertas */
+:root {
+  --ground: #f7f5f0;
+  --surface: #ffffff;
+  --surface-2: #eeeae1;
+  --line: #e6e2d8;
+  --ink: #0e1a22;
+  --muted: #5a6470;
+  --accent: #0b6f6f;
+  --accent-strong: #064d55;
+  --accent-soft: #cbebe3;
+  --mint: #3eccb9;
+  --warn: #be540e;
+  --warn-text: #903609;
+  --warn-soft: #fdf1d8;
+  --hero: #0e1a22;
+  --hero-text: #ffffff;
+  --hero-muted: #b9c0ca;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground: #0b141a;
+    --surface: #121f27;
+    --surface-2: #1a2a33;
+    --line: #23323c;
+    --ink: #eef2f0;
+    --muted: #a3adb8;
+    --accent: #3eccb9;
+    --accent-strong: #94dbcd;
+    --accent-soft: #0b3b3d;
+    --warn: #f7a445;
+    --warn-text: #fad59e;
+    --warn-soft: #3a2414;
+    --hero: #042f3a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --ground: #0b141a;
+  --surface: #121f27;
+  --surface-2: #1a2a33;
+  --line: #23323c;
+  --ink: #eef2f0;
+  --muted: #a3adb8;
+  --accent: #3eccb9;
+  --accent-strong: #94dbcd;
+  --accent-soft: #0b3b3d;
+  --warn: #f7a445;
+  --warn-text: #fad59e;
+  --warn-soft: #3a2414;
+  --hero: #042f3a;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-ground: var(--ground);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-mint: var(--mint);
+  --color-warn: var(--warn);
+  --color-warn-text: var(--warn-text);
+  --color-warn-soft: var(--warn-soft);
+  --color-hero: var(--hero);
+  --color-hero-text: var(--hero-text);
+  --color-hero-muted: var(--hero-muted);
+  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-pixel: "Silkscreen", ui-monospace, monospace;
+}
+
+body {
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Entrada suave dos cartões e barras */
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.rise { animation: rise 0.5s ease-out both; }
+.grow { transform-origin: left center; animation: grow 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+/* Mascote pixel art: animação quadro a quadro */
+@keyframes pxCode { from { transform: translateY(0); } to { transform: translateY(-24px); } }
+@keyframes pxBlink { 0% { opacity: 1; } 93% { opacity: 0; } 97% { opacity: 1; } }
+@keyframes pxType { 0% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes pxBob { 0% { transform: translateY(0); } 50% { transform: translateY(1px); } }
+@keyframes pxSteam { 0% { transform: translateY(2px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-4px); opacity: 0; } }
+@keyframes pxDot { 0% { opacity: 1; } 33% { opacity: 0.2; } }
+@keyframes pxFall { 0% { transform: translateY(0); opacity: 1; } 80% { opacity: 1; } 100% { transform: translateY(22px); opacity: 0; } }
+.px-code { animation: pxCode 6s steps(12) infinite; }
+.px-blink { animation: pxBlink 4s step-end infinite; }
+.px-type { animation: pxType 0.5s step-end infinite; }
+.px-type-late { animation-delay: -0.25s; }
+.px-cursor { animation: pxType 1s step-end infinite; }
+.px-bob { animation: pxBob 1s step-end infinite; }
+.px-bob-fast { animation: pxBob 0.4s step-end infinite; }
+.px-steam { animation: pxSteam 2.4s steps(6) infinite; }
+.px-late { animation-delay: -1.2s; }
+.px-dot { opacity: 0.2; animation: pxDot 1.2s step-end infinite; }
+.px-d2 { animation-delay: 0.4s; }
+.px-d3 { animation-delay: 0.8s; }
+.px-conf { animation: pxFall 2s steps(10) infinite; }
+.px-c2 { animation-delay: -0.5s; }
+.px-c3 { animation-delay: -1s; }
+.px-c4 { animation-delay: -1.5s; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

@@ -1,0 +1,87 @@
+import { and, asc, eq } from "drizzle-orm";
+import { accounts, institutions } from "@/db/schema";
+import type { DB } from "@/db/types";
+import { summarizeBalances } from "@/lib/accounts";
+import type { AccountInput } from "@/lib/validation";
+import { audit } from "./audit";
+import { DomainError, isUniqueViolation } from "./errors";
+
+export async function listAccounts(db: DB, userId: string, opts: { includeArchived?: boolean } = {}) {
+  const where = opts.includeArchived
+    ? eq(accounts.userId, userId)
+    : and(eq(accounts.userId, userId), eq(accounts.archived, false));
+  return db
+    .select({
+      id: accounts.id,
+      name: accounts.name,
+      type: accounts.type,
+      archived: accounts.archived,
+      openingBalanceCents: accounts.openingBalanceCents,
+      openingDate: accounts.openingDate,
+      creditLimitCents: accounts.creditLimitCents,
+      closingDay: accounts.closingDay,
+      dueDay: accounts.dueDay,
+      institutionId: accounts.institutionId,
+      institutionName: institutions.name,
+    })
+    .from(accounts)
+    .innerJoin(institutions, eq(institutions.id, accounts.institutionId))
+    .where(where)
+    .orderBy(asc(institutions.name), asc(accounts.name));
+}
+
+export type AccountRow = Awaited<ReturnType<typeof listAccounts>>[number];
+
+/**
+ * Saldo atual da conta. No módulo 1 é o saldo inicial informado;
+ * a partir do módulo 2 soma as movimentações.
+ */
+export function currentBalance(a: Pick<AccountRow, "openingBalanceCents">): number {
+  return a.openingBalanceCents;
+}
+
+export async function getBalanceSummary(db: DB, userId: string) {
+  const rows = await listAccounts(db, userId);
+  return summarizeBalances(rows.map((r) => ({ type: r.type, balanceCents: currentBalance(r), archived: r.archived })));
+}
+
+export async function createAccount(db: DB, userId: string, input: AccountInput) {
+  // A instituição precisa ser do próprio usuário
+  const inst = await db
+    .select({ id: institutions.id })
+    .from(institutions)
+    .where(and(eq(institutions.id, input.institutionId), eq(institutions.userId, userId)));
+  if (inst.length === 0) throw new DomainError("Instituição não encontrada");
+
+  try {
+    const [row] = await db
+      .insert(accounts)
+      .values({
+        userId,
+        institutionId: input.institutionId,
+        name: input.name,
+        type: input.type,
+        openingBalanceCents: input.openingBalance,
+        openingDate: input.openingDate,
+        creditLimitCents: input.creditLimit,
+        closingDay: input.closingDay,
+        dueDay: input.dueDay,
+      })
+      .returning();
+    await audit(db, userId, "create", "account", row!.id, { name: input.name, type: input.type });
+    return row!;
+  } catch (err) {
+    if (isUniqueViolation(err)) throw new DomainError("Já existe uma conta com esse nome");
+    throw err;
+  }
+}
+
+export async function setAccountArchived(db: DB, userId: string, accountId: string, archived: boolean) {
+  const rows = await db
+    .update(accounts)
+    .set({ archived, updatedAt: new Date() })
+    .where(and(eq(accounts.id, accountId), eq(accounts.userId, userId)))
+    .returning({ id: accounts.id });
+  if (rows.length === 0) throw new DomainError("Conta não encontrada");
+  await audit(db, userId, archived ? "archive" : "restore", "account", accountId);
+}
