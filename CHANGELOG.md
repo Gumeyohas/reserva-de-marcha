@@ -2,6 +2,13 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.1.1] — 2026-11-04
+
+### Alterado
+
+- Índices nas chaves estrangeiras `accounts.institution_id` e `categories.parent_id`.
+- Políticas RLS usam `(select auth.uid())`, avaliado uma vez por consulta (recomendação do Supabase).
+
 ## [0.1.0] — 2026-11-04
 
 ### Módulo 1 — Base

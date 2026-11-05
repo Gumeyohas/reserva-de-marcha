@@ -78,6 +78,7 @@ export const accounts = pgTable(
   (t) => [
     unique("accounts_user_name").on(t.userId, t.name),
     index("accounts_user_idx").on(t.userId),
+    index("accounts_institution_idx").on(t.institutionId),
     check("accounts_closing_day", sql`${t.closingDay} is null or ${t.closingDay} between 1 and 31`),
     check("accounts_due_day", sql`${t.dueDay} is null or ${t.dueDay} between 1 and 31`),
     check(
@@ -108,6 +109,7 @@ export const categories = pgTable(
   (t) => [
     unique("categories_user_parent_name").on(t.userId, t.parentId, t.name).nullsNotDistinct(),
     index("categories_user_idx").on(t.userId),
+    index("categories_parent_idx").on(t.parentId),
   ],
 );
 

@@ -8,6 +8,13 @@
       "when": 1793792654812,
       "tag": "0000_inicial",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1793841185158,
+      "tag": "0001_indices_fk",
+      "breakpoints": true
     }
   ]
 }
