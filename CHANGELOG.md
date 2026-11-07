@@ -2,6 +2,18 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.2.0] — 2026-11-07
+
+### Adicionado
+
+- Início: saudação com o seu nome, data completa e cartão do próximo salário (1º dia útil, com feriados nacionais e do RJ) com o progresso do ciclo.
+- Tipo de conta **Conta salário** (conta como dinheiro livre).
+- Ajustes reorganizados em grupos: Perfil (nome de exibição), Aparência, Calendário financeiro, Segurança e privacidade, Sobre.
+
+### Alterado
+
+- Ícone de Ajustes agora é uma engrenagem.
+
 ## [0.1.1] — 2026-11-04
 
 ### Alterado

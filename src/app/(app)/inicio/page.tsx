@@ -4,28 +4,38 @@ import { Mascote } from "@/components/Mascote";
 import { db } from "@/db/client";
 import { requireUser } from "@/lib/auth";
 import { formatBRL } from "@/lib/money";
+import { daysBetween, formatFullDate, formatShortDate, greeting, nextPayday, payCycle, todayISO } from "@/lib/dates";
 import { getBalanceSummary, listAccounts } from "@/server/accounts";
 
 export const metadata: Metadata = { title: "Início" };
 
-function saudacao() {
-  const h = Number(new Intl.DateTimeFormat("pt-BR", { hour: "numeric", hourCycle: "h23", timeZone: "America/Sao_Paulo" }).format(new Date()));
-  return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
-}
-
 export default async function InicioPage() {
   const user = await requireUser();
   const [resumo, contas] = await Promise.all([getBalanceSummary(db, user.id), listAccounts(db, user.id)]);
-  const mes = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "America/Sao_Paulo" }).format(new Date());
+  const hoje = todayISO();
+  const salario = nextPayday(hoje);
+  const faltam = daysBetween(hoje, salario);
+  const ciclo = payCycle(hoje);
+  const total = Math.max(1, daysBetween(ciclo.start, ciclo.end));
+  const cicloPct = Math.min(100, Math.max(0, Math.round((daysBetween(ciclo.start, hoje) / total) * 100)));
+  const dataCompleta = formatFullDate(hoje);
   const semContas = contas.length === 0;
 
   return (
     <>
-      <header className="flex items-center justify-between">
-        <div>
-          <p className="text-sm font-medium text-muted">{saudacao()}</p>
-          <h1 className="text-2xl font-extrabold capitalize tracking-tight">{mes}</h1>
+      <header className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-muted">
+            {greeting()}
+            {user.name ? `, ${user.name}` : ""}
+          </p>
+          <h1 className="text-[22px] font-extrabold leading-tight tracking-tight first-letter:uppercase">{dataCompleta}</h1>
         </div>
+        {!user.name && (
+          <Link href="/ajustes" className="shrink-0 text-sm font-bold text-accent">
+            Definir nome
+          </Link>
+        )}
       </header>
 
       <section aria-label="Dinheiro livre" className="rise flex flex-col gap-3 overflow-hidden rounded-3xl bg-hero p-5 text-hero-text">
@@ -39,6 +49,29 @@ export default async function InicioPage() {
             <Mascote estado="trabalhando" tamanho={120} />
           </div>
         </div>
+      </section>
+
+      <section aria-label="Próximo salário" className="rise flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4 [animation-delay:60ms]">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-[15px] font-bold">Próximo salário</span>
+          <span className="text-sm text-muted">
+            <strong className="text-ink">{formatShortDate(salario, true)}</strong>
+            {faltam === 0 ? " · é hoje" : ` · faltam ${faltam} ${faltam === 1 ? "dia" : "dias"}`}
+          </span>
+        </div>
+        <div
+          className="h-2 overflow-hidden rounded-full bg-surface-2"
+          role="progressbar"
+          aria-label="Quanto do ciclo salarial já passou"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={cicloPct}
+        >
+          <div className="bar-in h-full rounded-full bg-accent" style={{ width: `${cicloPct}%` }} />
+        </div>
+        <span className="text-xs text-muted">
+          Ciclo de {formatShortDate(ciclo.start)} a {formatShortDate(ciclo.end)} · 1º dia útil do mês, já com feriados
+        </span>
       </section>
 
       {semContas ? (
