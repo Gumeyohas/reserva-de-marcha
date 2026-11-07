@@ -6,12 +6,14 @@ import { requireUser } from "@/lib/auth";
 import { formatBRL } from "@/lib/money";
 import { daysBetween, formatFullDate, formatShortDate, greeting, nextPayday, payCycle, todayISO } from "@/lib/dates";
 import { getBalanceSummary, listAccounts } from "@/server/accounts";
+import { getClima } from "@/server/weather";
 
 export const metadata: Metadata = { title: "Início" };
 
-export default async function InicioPage() {
+export default async function InicioPage({ searchParams }: { searchParams: Promise<{ senha?: string }> }) {
+  const { senha } = await searchParams;
   const user = await requireUser();
-  const [resumo, contas] = await Promise.all([getBalanceSummary(db, user.id), listAccounts(db, user.id)]);
+  const [resumo, contas, clima] = await Promise.all([getBalanceSummary(db, user.id), listAccounts(db, user.id), getClima()]);
   const hoje = todayISO();
   const salario = nextPayday(hoje);
   const faltam = daysBetween(hoje, salario);
@@ -38,6 +40,12 @@ export default async function InicioPage() {
         )}
       </header>
 
+      {senha === "ok" && (
+        <p role="status" className="rounded-xl bg-accent-soft px-4 py-3 text-sm font-semibold text-accent-strong">
+          Senha alterada. Use a nova senha no próximo acesso.
+        </p>
+      )}
+
       <section aria-label="Dinheiro livre" className="rise flex flex-col gap-3 overflow-hidden rounded-3xl bg-hero p-5 text-hero-text">
         <div className="flex items-end justify-between gap-2">
           <div className="flex flex-col gap-1">
@@ -46,9 +54,22 @@ export default async function InicioPage() {
             <span className="text-sm font-semibold text-mint">Benefícios e cartões ficam fora deste valor</span>
           </div>
           <div className="-mb-1 -mr-2 shrink-0">
-            <Mascote estado="trabalhando" tamanho={120} />
+            <Mascote estado="trabalhando" tamanho={124} clima={clima} />
           </div>
         </div>
+        {clima && (
+          <p className="flex flex-wrap items-center gap-x-2 border-t border-white/10 pt-3 text-xs text-hero-muted">
+            <span className="font-bold text-hero-text">
+              {clima.temperatura}° · {clima.descricao}
+            </span>
+            {clima.minima !== null && clima.maxima !== null && (
+              <span>
+                mín {clima.minima}° · máx {clima.maxima}°
+              </span>
+            )}
+            <span className="ml-auto">{clima.local}</span>
+          </p>
+        )}
       </section>
 
       <section aria-label="Próximo salário" className="rise flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4 [animation-delay:60ms]">

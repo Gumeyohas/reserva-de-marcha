@@ -120,6 +120,18 @@ body {
 .px-c3 { animation-delay: -1s; }
 .px-c4 { animation-delay: -1.5s; }
 
+/* Janela: nuvens, estrelas, chuva e relâmpago */
+@keyframes pxDrift { from { transform: translateX(-16px); } to { transform: translateX(20px); } }
+@keyframes pxTwinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+@keyframes pxRain { from { transform: translate(0, 0); } to { transform: translate(-2px, 16px); } }
+@keyframes pxFlash { 0%, 88%, 92%, 100% { opacity: 0; } 89%, 91% { opacity: 0.85; } }
+.px-drift { animation: pxDrift 36s steps(34) infinite; }
+.px-drift-slow { animation: pxDrift 80s steps(34) infinite alternate; }
+.px-twinkle { animation: pxTwinkle 3s step-end infinite; }
+.px-rain { animation: pxRain 0.7s steps(8) infinite; }
+.px-rain-slow { animation: pxRain 1.4s steps(8) infinite; }
+.px-flash { opacity: 0; animation: pxFlash 6s linear infinite; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

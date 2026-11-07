@@ -1,4 +1,6 @@
 import { useId } from "react";
+import { descreverJanela, faseDoCeu, type Clima } from "@/lib/weather";
+import { Janela } from "./Janela";
 
 export type EstadoMascote = "trabalhando" | "pensando" | "comemorando";
 
@@ -8,7 +10,7 @@ const LABEL: Record<EstadoMascote, string> = {
   comemorando: "Mascote comemorando uma meta atingida",
 };
 
-/** Cenário fixo: cadeira, mesa, monitor e caneca. Grade de 48×36 pixels. */
+/** Cenário fixo: cadeira, mesa, monitor e caneca. Grade de 48×44 pixels (janela no alto). */
 function Cenario() {
   return (
     <>
@@ -65,22 +67,46 @@ const CODIGO = (
  * Mascote pixel art do app. SVG puro, sem imagens; animação para com "reduzir movimento".
  * Use só em momentos com significado: trabalho em andamento, resposta sendo montada, meta batida.
  */
-export function Mascote({ estado = "trabalhando", tamanho = 144 }: { estado?: EstadoMascote; tamanho?: number }) {
-  const clip = useId().replace(/:/g, "");
+function minutosSaoPaulo(): number {
+  const [h, m] = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "America/Sao_Paulo" })
+    .format(new Date())
+    .split(":")
+    .map(Number);
+  return h! * 60 + m!;
+}
+
+export function Mascote({
+  estado = "trabalhando",
+  tamanho = 144,
+  clima = null,
+  minutos: minutosFixos,
+}: {
+  estado?: EstadoMascote;
+  tamanho?: number;
+  /** Tempo atual para a janela. Sem ele, a janela mostra só a hora do dia. */
+  clima?: Clima | null;
+  /** Só para prévias e testes: fixa o horário (minutos desde a meia-noite). */
+  minutos?: number;
+}) {
+  const uid = useId().replace(/:/g, "");
+  const clip = `tela-${uid}`;
+  const minutos = minutosFixos ?? minutosSaoPaulo();
+  const fase = faseDoCeu(minutos, clima?.nascerSol, clima?.porSol);
   return (
     <svg
-      viewBox="0 0 48 36"
+      viewBox="0 -8 48 44"
       width={tamanho}
-      height={(tamanho * 36) / 48}
+      height={(tamanho * 44) / 48}
       shapeRendering="crispEdges"
       role="img"
-      aria-label={LABEL[estado]}
+      aria-label={`${LABEL[estado]}; pela janela: ${descreverJanela(fase, clima)}`}
     >
       <defs>
         <clipPath id={clip}>
           <rect x="29" y="9" width="13" height="10" />
         </clipPath>
       </defs>
+      <Janela clima={clima} minutosServidor={minutos} clipId={`janela-${uid}`} />
       <Cenario />
 
       {estado === "trabalhando" && (

@@ -2,6 +2,14 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.3.0] — 2026-11-07
+
+### Adicionado
+
+- **Esqueci minha senha:** pedido do link por e-mail, rota `/auth/confirm` (aceita `token_hash` e `code`) e tela para criar a nova senha (10+ caracteres, letras e números). A resposta não revela se o e-mail existe.
+- **Janela do mascote:** céu em pixel art que segue a hora do aparelho (amanhecer, dia, entardecer, noite), com sol ou lua andando, estrelas, nuvens, chuva, garoa, neblina e relâmpagos.
+- **Previsão do tempo** do Rio de Janeiro pela Open-Meteo (gratuita, sem chave), com nascer e pôr do sol reais; legenda com temperatura, mínima e máxima no Início.
+
 ## [0.2.0] — 2026-11-07
 
 ### Adicionado

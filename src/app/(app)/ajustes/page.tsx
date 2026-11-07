@@ -91,6 +91,15 @@ export default async function AjustesPage() {
 
       <Grupo titulo="Sobre">
         <Linha rotulo="Versão" valor={`v${versao}`} />
+        <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="flex min-h-12 items-center justify-between gap-3 px-4 py-3">
+          <span className="flex flex-col">
+            <span className="text-[15px] font-semibold">Previsão do tempo</span>
+            <span className="text-xs text-muted">Dados da Open-Meteo (CC BY 4.0) · Rio de Janeiro</span>
+          </span>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-muted">
+            <path d="M7 17 17 7M8 7h9v9" />
+          </svg>
+        </a>
         <a href={`${REPO}/blob/main/CHANGELOG.md`} target="_blank" rel="noreferrer" className="flex min-h-12 items-center justify-between px-4 py-3 text-[15px] font-semibold">
           Novidades desta versão
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-muted">
