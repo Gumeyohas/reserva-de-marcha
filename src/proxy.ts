@@ -18,7 +18,9 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const isPublic = request.nextUrl.pathname.startsWith("/entrar");
+  const path = request.nextUrl.pathname;
+  // Login, "esqueci minha senha" e o destino do link do e-mail ficam abertos
+  const isPublic = path.startsWith("/entrar") || path.startsWith("/auth/");
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = "/entrar";
