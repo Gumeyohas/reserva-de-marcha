@@ -93,7 +93,7 @@ body {
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .rise { animation: rise 0.5s ease-out both; }
-.grow { transform-origin: left center; animation: grow 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.bar-in { transform-origin: left center; animation: grow 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 
 /* Mascote pixel art: animação quadro a quadro */
 @keyframes pxCode { from { transform: translateY(0); } to { transform: translateY(-24px); } }

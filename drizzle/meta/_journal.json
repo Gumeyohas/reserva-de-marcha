@@ -15,6 +15,13 @@
       "when": 1793841185158,
       "tag": "0001_indices_fk",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794024958139,
+      "tag": "0002_conta_salario",
+      "breakpoints": true
     }
   ]
 }

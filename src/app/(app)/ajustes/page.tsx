@@ -1,35 +1,62 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
+import { formatShortDate, nextPayday } from "@/lib/dates";
 import { sair } from "../../entrar/actions";
+import { definirTema } from "./actions";
+import { NameForm } from "./NameForm";
 
 export const metadata: Metadata = { title: "Ajustes" };
 
-async function definirTema(form: FormData) {
-  "use server";
-  await requireUser();
-  const tema = form.get("tema");
-  const jar = await cookies();
-  if (tema === "claro" || tema === "escuro") {
-    jar.set("tema", tema, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax", secure: true, httpOnly: true });
-  } else {
-    jar.delete("tema");
-  }
-  revalidatePath("/", "layout");
+const REPO = "https://github.com/Gumeyohas/reserva-de-marcha";
+
+function Grupo({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+  return (
+    <section aria-label={titulo} className="flex flex-col gap-2">
+      <h2 className="px-1 text-xs font-bold uppercase tracking-wide text-muted">{titulo}</h2>
+      <div className="flex flex-col divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">{children}</div>
+    </section>
+  );
+}
+
+function Linha({ rotulo, valor, detalhe }: { rotulo: string; valor: string; detalhe?: string }) {
+  return (
+    <div className="flex min-h-12 items-center justify-between gap-3 px-4 py-3">
+      <div className="flex min-w-0 flex-col">
+        <span className="text-[15px] font-semibold">{rotulo}</span>
+        {detalhe && <span className="text-xs text-muted">{detalhe}</span>}
+      </div>
+      <span className="shrink-0 text-sm text-muted">{valor}</span>
+    </div>
+  );
 }
 
 export default async function AjustesPage() {
   const user = await requireUser();
   const tema = (await cookies()).get("tema")?.value ?? "sistema";
+  const versao = process.env.NEXT_PUBLIC_APP_VERSION ?? "";
 
   return (
     <>
-      <h1 className="text-2xl font-extrabold tracking-tight">Ajustes</h1>
+      <header className="flex items-center gap-3">
+        <div aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-hero font-pixel text-lg text-mint">
+          {(user.name ?? user.email).charAt(0).toUpperCase()}
+        </div>
+        <div className="min-w-0">
+          <h1 className="text-2xl font-extrabold tracking-tight">Ajustes</h1>
+          <p className="truncate text-sm text-muted">{user.name ?? user.email}</p>
+        </div>
+      </header>
 
-      <section aria-label="Aparência" className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
-        <h2 className="text-base font-bold">Aparência</h2>
-        <form action={definirTema} className="grid grid-cols-3 gap-2">
+      <Grupo titulo="Perfil">
+        <div className="p-4">
+          <NameForm name={user.name} />
+        </div>
+        <Linha rotulo="E-mail de acesso" valor={user.email} />
+      </Grupo>
+
+      <Grupo titulo="Aparência">
+        <form action={definirTema} className="grid grid-cols-3 gap-2 p-4">
           {[
             ["sistema", "Sistema"],
             ["claro", "Claro"],
@@ -46,23 +73,33 @@ export default async function AjustesPage() {
             </button>
           ))}
         </form>
-      </section>
+      </Grupo>
 
-      <section aria-label="Conta" className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
-        <h2 className="text-base font-bold">Conta</h2>
-        <p className="text-sm text-muted">{user.email}</p>
-        <form action={sair}>
-          <button className="h-11 w-full rounded-xl border border-line font-bold">Sair</button>
+      <Grupo titulo="Calendário financeiro">
+        <Linha rotulo="Dia do salário" valor="1º dia útil" detalhe={`Próximo: ${formatShortDate(nextPayday(), true)} · considera fins de semana e feriados`} />
+        <Linha rotulo="Recarga do VR" valor="dia 20 ou 21" detalhe="Pluxee" />
+        <Linha rotulo="Prazo de reembolso no RH" valor="até o dia 20" detalhe="Recebido no salário seguinte" />
+      </Grupo>
+
+      <Grupo titulo="Segurança e privacidade">
+        <Linha rotulo="Modo consulta" valor="Ativo" detalhe="O app nunca faz pagamentos, Pix, transferências, aplicações ou resgates" />
+        <Linha rotulo="Onde ficam os dados" valor="São Paulo" detalhe="Seu projeto Supabase, protegido por RLS; só você acessa" />
+        <form action={sair} className="p-4">
+          <button className="h-11 w-full rounded-xl border border-line font-bold">Sair do app</button>
         </form>
-      </section>
+      </Grupo>
 
-      <section aria-label="Privacidade" className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4 text-sm text-muted">
-        <h2 className="text-base font-bold text-ink">Privacidade</h2>
-        <p>Modo consulta: o app nunca faz pagamentos, transferências, Pix, aplicações ou resgates.</p>
-        <p>Seus dados ficam no seu projeto Supabase (São Paulo) e só você tem acesso.</p>
-      </section>
+      <Grupo titulo="Sobre">
+        <Linha rotulo="Versão" valor={`v${versao}`} />
+        <a href={`${REPO}/blob/main/CHANGELOG.md`} target="_blank" rel="noreferrer" className="flex min-h-12 items-center justify-between px-4 py-3 text-[15px] font-semibold">
+          Novidades desta versão
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-muted">
+            <path d="M7 17 17 7M8 7h9v9" />
+          </svg>
+        </a>
+      </Grupo>
 
-      <p className="text-center font-pixel text-[11px] text-muted">RESERVA DE MARCHA V{process.env.NEXT_PUBLIC_APP_VERSION}</p>
+      <p className="pt-2 text-center font-pixel text-[11px] text-muted">RESERVA DE MARCHA V{versao}</p>
     </>
   );
 }

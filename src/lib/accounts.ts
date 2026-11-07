@@ -1,13 +1,14 @@
 import type { AccountType } from "@/db/schema";
 
 /**
- * Grupos de conta. Só o grupo "livre" entra no "dinheiro disponível".
+ * Grupos de conta. Só o grupo "livre" (corrente, salário, poupança, espécie) entra no "dinheiro disponível".
  * Benefícios (VR, VT, auxílio-saúde) têm controle próprio e nunca se misturam ao dinheiro livre.
  */
 export type AccountGroup = "livre" | "credito" | "beneficio" | "investimento";
 
 export const ACCOUNT_TYPES: Record<AccountType, { label: string; group: AccountGroup; short: string }> = {
   corrente: { label: "Conta corrente", group: "livre", short: "Corrente" },
+  salario: { label: "Conta salário", group: "livre", short: "Salário" },
   poupanca: { label: "Poupança", group: "livre", short: "Poupança" },
   dinheiro: { label: "Dinheiro em espécie", group: "livre", short: "Dinheiro" },
   cartao_credito: { label: "Cartão de crédito", group: "credito", short: "Cartão" },

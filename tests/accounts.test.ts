@@ -11,6 +11,7 @@ describe("summarizeBalances", () => {
   it("benefícios e cartão nunca entram no dinheiro livre", () => {
     const s = summarizeBalances([
       { type: "corrente", balanceCents: 300000 },
+      { type: "salario", balanceCents: 5000 },
       { type: "poupanca", balanceCents: 10000 },
       { type: "vale_refeicao", balanceCents: 89083 },
       { type: "vale_transporte", balanceCents: 21000 },
@@ -19,7 +20,7 @@ describe("summarizeBalances", () => {
       { type: "investimento", balanceCents: 500000 },
       { type: "corrente", balanceCents: 99999, archived: true },
     ]);
-    expect(s.livreCents).toBe(310000);
+    expect(s.livreCents).toBe(315000);
     expect(s.beneficiosCents).toEqual({ vale_refeicao: 89083, vale_transporte: 21000, auxilio_saude: 0 });
     expect(s.cartaoDevedorCents).toBe(112040);
     expect(s.investidoCents).toBe(500000);

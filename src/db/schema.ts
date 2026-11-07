@@ -27,6 +27,7 @@ export const institutionKind = pgEnum("institution_kind", ["banco", "beneficio",
 
 export const accountType = pgEnum("account_type", [
   "corrente",
+  "salario",
   "poupanca",
   "dinheiro",
   "cartao_credito",
