@@ -29,6 +29,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Comprovantes até 4 MB (a Vercel aceita ~4,5 MB por requisição)
+  experimental: { serverActions: { bodySizeLimit: "4.5mb" } },
   env: { NEXT_PUBLIC_APP_VERSION: pkg.version },
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];

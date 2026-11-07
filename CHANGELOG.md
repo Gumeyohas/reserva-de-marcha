@@ -2,6 +2,20 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.4.0] — 2026-11-07
+
+### Módulo 2 — Movimentações
+
+- Lançamentos de **receita, despesa e transferência**, com conta, categoria, forma de pagamento, situação (pago/pendente), recorrência, observações e "a confirmar".
+- **Saldo das contas calculado pelos lançamentos pagos** (saldo inicial + movimentos).
+- **Transferência nunca é gasto.** Pagar a fatura = transferência da conta para o cartão: a compra conta uma vez só.
+- Data opcional quando marcado "a confirmar" (nunca inventamos datas); filtros "A confirmar" e "Sem data".
+- **Categorização inteligente:** sugere pela descrição (palavras-chave conhecidas) e **aprende com as suas escolhas** por estabelecimento.
+- **Comprovantes:** PDF ou foto até 4 MB, tipo verificado pelos bytes, guardados em pasta privada do Supabase Storage; abertos por link temporário de 60 s.
+- Tela de movimentações com navegação por mês, busca, filtros e resumo (entradas, despesas, transferido).
+- Início com o mês real: entradas, despesas, para onde foi o dinheiro e pendências a confirmar.
+- Exclusão lógica com confirmação (sai do saldo, fica na auditoria).
+
 ## [0.3.1] — 2026-11-07
 
 ### Adicionado

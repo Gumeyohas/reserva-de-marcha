@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { formatBRL } from "@/lib/money";
 import { daysBetween, formatFullDate, formatShortDate, greeting, nextPayday, payCycle, todayISO } from "@/lib/dates";
 import { getBalanceSummary, listAccounts } from "@/server/accounts";
+import { monthSummary } from "@/server/transactions";
 import { getClima } from "@/server/weather";
 import { sair } from "../../entrar/actions";
 
@@ -14,7 +15,13 @@ export const metadata: Metadata = { title: "Início" };
 export default async function InicioPage({ searchParams }: { searchParams: Promise<{ senha?: string }> }) {
   const { senha } = await searchParams;
   const user = await requireUser();
-  const [resumo, contas, clima] = await Promise.all([getBalanceSummary(db, user.id), listAccounts(db, user.id), getClima()]);
+  const [resumo, contas, clima, mes] = await Promise.all([
+    getBalanceSummary(db, user.id),
+    listAccounts(db, user.id),
+    getClima(),
+    monthSummary(db, user.id, todayISO().slice(0, 7)),
+  ]);
+  const maiorCategoria = Math.max(1, ...mes.porCategoria.map((c) => c.totalCents));
   const hoje = todayISO();
   const salario = nextPayday(hoje);
   const faltam = daysBetween(hoje, salario);
@@ -130,12 +137,51 @@ export default async function InicioPage({ searchParams }: { searchParams: Promi
         </section>
       )}
 
-      <section aria-label="Próximos módulos" className="rise flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4 [animation-delay:160ms]">
-        <span className="font-pixel text-xs text-accent">EM CONSTRUÇÃO</span>
-        <p className="text-sm text-muted">
-          Os próximos módulos trazem movimentações, cartões com parcelas, orçamento e a sua reserva de marcha — quantos meses você aguenta sem salário.
-        </p>
+      <section aria-label="Este mês" className="rise flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4 [animation-delay:160ms]">
+        <div className="flex items-baseline justify-between">
+          <h2 className="text-[15px] font-bold">Este mês</h2>
+          <Link href="/movimentacoes" className="text-sm font-bold text-accent">
+            Ver movimentações
+          </Link>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div className="flex flex-col">
+            <span className="text-xs text-muted">Entradas</span>
+            <span className="text-lg font-extrabold text-accent">{formatBRL(mes.receitasCents)}</span>
+          </div>
+          <div className="flex flex-col">
+            <span className="text-xs text-muted">Despesas</span>
+            <span className="text-lg font-extrabold">{formatBRL(mes.despesasCents)}</span>
+          </div>
+        </div>
+        {mes.porCategoria.length > 0 ? (
+          <ul aria-label="Para onde foi o dinheiro" className="flex flex-col gap-2 border-t border-line pt-3">
+            {mes.porCategoria.slice(0, 4).map((c) => (
+              <li key={c.id ?? "sem"} className="flex flex-col gap-1">
+                <div className="flex justify-between text-[13px]">
+                  <span>{c.nome}</span>
+                  <span className="font-bold">{formatBRL(c.totalCents)}</span>
+                </div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
+                  <div className="bar-in h-full rounded-full" style={{ width: `${Math.round((c.totalCents / maiorCategoria) * 100)}%`, background: c.cor }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <Link href="/movimentacoes/nova" className="rounded-xl border border-dashed border-line p-3 text-sm text-muted">
+            Nenhuma despesa registrada neste mês. <span className="font-bold text-accent">Registrar a primeira</span>
+          </Link>
+        )}
+        <p className="text-xs text-muted">Transferências entre suas contas, como pagar a fatura, não entram em despesas.</p>
       </section>
+
+      {mes.aConfirmar > 0 && (
+        <Link href="/movimentacoes?filtro=a-confirmar" className="rise flex items-center gap-3 rounded-2xl bg-warn-soft px-4 py-3 text-warn-text [animation-delay:200ms]">
+          <span className="text-sm font-bold">{mes.aConfirmar} {mes.aConfirmar === 1 ? "lançamento" : "lançamentos"} a confirmar</span>
+          <span className="ml-auto text-sm font-bold">Conferir</span>
+        </Link>
+      )}
     </>
   );
 }

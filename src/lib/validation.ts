@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { accountType, categoryKind, institutionKind } from "@/db/schema";
+import { accountType, categoryKind, institutionKind, paymentMethod, transactionKind, transactionStatus } from "@/db/schema";
 import { parseBRL } from "./money";
 
 const name = z.string().trim().min(1, "Informe um nome").max(60, "Use até 60 caracteres");
@@ -109,3 +109,70 @@ export function formToObject(form: FormData): Record<string, string> {
 export function firstError(err: z.ZodError): string {
   return err.issues[0]?.message ?? "Dados inválidos";
 }
+
+// ---------------------------------------------------------------- Movimentações
+
+const optionalUuid = z
+  .string()
+  .trim()
+  .transform((v) => (v === "" ? null : v))
+  .pipe(z.uuid().nullable())
+  .prefault("");
+
+const checkbox = z
+  .union([z.literal("on"), z.literal("true"), z.literal(""), z.literal("false")])
+  .transform((v) => v === "on" || v === "true")
+  .prefault("");
+
+export const transactionInput = z
+  .object({
+    kind: z.enum(transactionKind.enumValues),
+    accountId: z.uuid("Escolha a conta"),
+    toAccountId: optionalUuid,
+    amount: z
+      .string()
+      .trim()
+      .transform((v, ctx) => {
+        const cents = parseBRL(v);
+        if (cents === null || cents <= 0) {
+          ctx.addIssue({ code: "custom", message: "Informe um valor maior que zero" });
+          return z.NEVER;
+        }
+        return cents;
+      }),
+    date: z
+      .string()
+      .trim()
+      .regex(/^(\d{4}-\d{2}-\d{2})?$/, "Data inválida")
+      .transform((v) => (v === "" ? null : v))
+      .prefault(""),
+    description: z.string().trim().min(1, "Descreva o lançamento").max(120, "Use até 120 caracteres"),
+    categoryId: optionalUuid,
+    paymentMethod: z
+      .union([z.enum(paymentMethod.enumValues), z.literal("")])
+      .transform((v) => (v === "" ? null : v))
+      .prefault(""),
+    status: z.enum(transactionStatus.enumValues).prefault("pago"),
+    aConfirmar: checkbox,
+    recurring: checkbox,
+    notes: z
+      .string()
+      .trim()
+      .max(500, "Observação muito longa")
+      .transform((v) => (v === "" ? null : v))
+      .prefault(""),
+  })
+  .superRefine((v, ctx) => {
+    if (v.kind === "transferencia") {
+      if (!v.toAccountId) ctx.addIssue({ code: "custom", message: "Escolha a conta de destino" });
+      else if (v.toAccountId === v.accountId) ctx.addIssue({ code: "custom", message: "Origem e destino precisam ser contas diferentes" });
+      if (v.categoryId) ctx.addIssue({ code: "custom", message: "Transferência não tem categoria (não é gasto)" });
+    } else if (v.toAccountId) {
+      ctx.addIssue({ code: "custom", message: "Conta de destino é só para transferência" });
+    }
+    if (v.status === "pago" && v.date === null && !v.aConfirmar) {
+      ctx.addIssue({ code: "custom", message: "Informe a data, ou marque como \"a confirmar\" se não souber" });
+    }
+  });
+
+export type TransactionInput = z.infer<typeof transactionInput>;
