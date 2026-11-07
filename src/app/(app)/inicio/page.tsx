@@ -7,6 +7,7 @@ import { formatBRL } from "@/lib/money";
 import { daysBetween, formatFullDate, formatShortDate, greeting, nextPayday, payCycle, todayISO } from "@/lib/dates";
 import { getBalanceSummary, listAccounts } from "@/server/accounts";
 import { getClima } from "@/server/weather";
+import { sair } from "../../entrar/actions";
 
 export const metadata: Metadata = { title: "Início" };
 
@@ -38,6 +39,18 @@ export default async function InicioPage({ searchParams }: { searchParams: Promi
             Definir nome
           </Link>
         )}
+        <form action={sair} className="shrink-0">
+          <button
+            aria-label="Sair do app"
+            title="Sair"
+            className="flex h-11 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-sm font-bold text-muted hover:text-ink"
+          >
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
+            </svg>
+            Sair
+          </button>
+        </form>
       </header>
 
       {senha === "ok" && (
