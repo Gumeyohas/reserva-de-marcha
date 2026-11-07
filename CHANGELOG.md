@@ -2,6 +2,12 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.3.1] — 2026-11-07
+
+### Adicionado
+
+- Botão **Sair** visível no topo do Início (além de Ajustes → Segurança).
+
 ## [0.3.0] — 2026-11-07
 
 ### Adicionado
