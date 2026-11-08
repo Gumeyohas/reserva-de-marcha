@@ -5,6 +5,11 @@ import { formatShortDate, nextPayday } from "@/lib/dates";
 import { sair } from "../../entrar/actions";
 import { definirTema } from "./actions";
 import { NameForm } from "./NameForm";
+import { IncomeForm } from "./IncomeForm";
+import Link from "next/link";
+import { db } from "@/db/client";
+import { formatBRL } from "@/lib/money";
+import { getNetIncome } from "@/server/cards";
 
 export const metadata: Metadata = { title: "Ajustes" };
 
@@ -35,6 +40,7 @@ export default async function AjustesPage() {
   const user = await requireUser();
   const tema = (await cookies()).get("tema")?.value ?? "sistema";
   const versao = process.env.NEXT_PUBLIC_APP_VERSION ?? "";
+  const renda = await getNetIncome(db, user.id);
 
   return (
     <>
@@ -73,6 +79,16 @@ export default async function AjustesPage() {
             </button>
           ))}
         </form>
+      </Grupo>
+
+      <Grupo titulo="Finanças">
+        <div className="p-4">
+          <IncomeForm valor={renda ? formatBRL(renda).replace("R$ ", "") : ""} />
+        </div>
+        <Link href="/categorias" className="flex min-h-12 items-center justify-between px-4 py-3 text-[15px] font-semibold">
+          Categorias
+          <span className="text-sm text-muted">editar, criar, marcar essenciais</span>
+        </Link>
       </Grupo>
 
       <Grupo titulo="Calendário financeiro">

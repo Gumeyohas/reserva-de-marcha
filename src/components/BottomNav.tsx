@@ -6,8 +6,8 @@ import { usePathname } from "next/navigation";
 const ITENS = [
   { href: "/inicio", label: "Início", icon: <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /> },
   { href: "/movimentacoes", label: "Movimentos", icon: <path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" /> },
-  { href: "/contas", label: "Contas", icon: <><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M2.5 10h19" /></> },
-  { href: "/categorias", label: "Categorias", icon: <><path d="M3 12 12 3h9v9l-9 9z" /><circle cx="16" cy="8" r="1.5" /></> },
+  { href: "/contas", label: "Contas", icon: <><path d="M3 10 12 4l9 6" /><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18" /></> },
+  { href: "/cartoes", label: "Cartões", icon: <><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M2.5 10h19M6 15h4" /></> },
   {
     href: "/ajustes",
     label: "Ajustes",

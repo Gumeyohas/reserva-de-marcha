@@ -2,6 +2,20 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.5.0] — 2026-11-08
+
+### Módulo 3 — Cartões, faturas e parcelas
+
+- **Faturas por ciclo:** compra antes do dia de fechamento entra na fatura do mês; no dia ou depois, na seguinte. Vencimento calculado pelo dia de vencimento (mês seguinte quando é menor que o fechamento).
+- **Tela de cartões:** fatura atual, situação (aberta, fechada, paga, vencida), fechamento, vencimento e limite usado/disponível.
+- **Fatura detalhada** com navegação entre meses: compras à vista, parcelas (k/n) e estornos; pagamentos reconhecidos pelas transferências para o cartão.
+- **Compra parcelada:** por valor total ou da parcela; centavos que sobram na 1ª parcela; prévia das faturas; suporte a parcelamentos antigos ("parcelas já pagas antes do app" não viram dívida).
+- A compra parcelada continua sendo **uma despesa na data da compra**; as parcelas só distribuem o compromisso entre as faturas.
+- **Renda comprometida:** parcelas das próximas 6 faturas, em % da renda líquida (alerta acima de 30%), total a pagar e parcelamentos ativos.
+- **Assinaturas:** despesas recorrentes do cartão, com total mensal.
+- "Registrar pagamento" abre uma transferência já preenchida (conta → cartão, valor que falta).
+- Ajustes: renda líquida mensal e acesso às Categorias. Menu: Início, Movimentos, Cartões, Contas, Ajustes.
+
 ## [0.4.0] — 2026-11-07
 
 ### Módulo 2 — Movimentações

@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gte, ilike, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { accounts, attachments, categories, merchantRules, transactions, type TransactionKind } from "@/db/schema";
+import { accounts, attachments, categories, installmentPlans, merchantRules, transactions, type TransactionKind } from "@/db/schema";
 import type { DB } from "@/db/types";
 import { merchantKey, sugerirCategoria, type Sugestao } from "@/lib/merchant";
 import type { TransactionInput } from "@/lib/validation";
@@ -150,7 +150,17 @@ export async function createTransaction(db: DB, userId: string, input: Transacti
 }
 
 export async function updateTransaction(db: DB, userId: string, id: string, input: TransactionInput) {
-  await getTransaction(db, userId, id);
+  const atual = await getTransaction(db, userId, id);
+  const [plano] = await db
+    .select({ id: installmentPlans.id })
+    .from(installmentPlans)
+    .where(and(eq(installmentPlans.userId, userId), eq(installmentPlans.transactionId, id)));
+  if (
+    plano &&
+    (input.kind !== atual.kind || input.accountId !== atual.accountId || input.amount !== atual.amountCents || input.date !== atual.date)
+  ) {
+    throw new DomainError("Compra parcelada: valor, data e cartão são definidos pelo parcelamento. Exclua e registre de novo para mudar.");
+  }
   await validarReferencias(db, userId, input);
   const v = valores(userId, input);
   await db

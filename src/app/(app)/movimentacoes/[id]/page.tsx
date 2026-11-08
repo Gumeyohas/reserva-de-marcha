@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/auth";
 import { formatBRL } from "@/lib/money";
 import { listAttachments } from "@/server/attachments";
 import { DomainError } from "@/server/errors";
+import { planOfTransaction } from "@/server/cards";
 import { getTransaction } from "@/server/transactions";
 import { abrirAnexo, excluirAnexo, excluirLancamento } from "../actions";
 import { carregarOpcoes } from "../opcoes";
@@ -31,7 +32,7 @@ export default async function LancamentoPage({ params, searchParams }: { params:
     if (err instanceof DomainError) notFound();
     throw err;
   }
-  const [{ contas, categorias }, anexos] = await Promise.all([carregarOpcoes(user.id), listAttachments(db, user.id, id)]);
+  const [{ contas, categorias }, anexos, plano] = await Promise.all([carregarOpcoes(user.id), listAttachments(db, user.id, id), planOfTransaction(db, user.id, id)]);
   const voltar = `/movimentacoes?mes=${t.date ? t.date.slice(0, 7) : "sem-data"}`;
 
   return (
@@ -44,6 +45,13 @@ export default async function LancamentoPage({ params, searchParams }: { params:
         </Link>
         <h1 className="text-2xl font-extrabold tracking-tight">{novo ? "Lançamento salvo" : "Editar lançamento"}</h1>
       </header>
+
+      {plano && (
+        <Link href={`/cartoes/${t.accountId}`} className="rounded-2xl bg-accent-soft px-4 py-3 text-sm text-accent-strong">
+          <strong className="block">Compra parcelada em {plano.installments}x</strong>
+          Valor, data e cartão vêm do parcelamento. Você pode mudar descrição, categoria e observações aqui. Para mudar o resto, exclua e registre de novo. <span className="font-bold underline">Ver faturas</span>
+        </Link>
+      )}
 
       <section aria-label="Comprovantes" className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
         <h2 className="text-base font-bold">Comprovantes ({anexos.length})</h2>

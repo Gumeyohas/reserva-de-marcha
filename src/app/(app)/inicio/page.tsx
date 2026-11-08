@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { formatBRL } from "@/lib/money";
 import { daysBetween, formatFullDate, formatShortDate, greeting, nextPayday, payCycle, todayISO } from "@/lib/dates";
 import { getBalanceSummary, listAccounts } from "@/server/accounts";
+import { faturaAberta, getStatement, listCards } from "@/server/cards";
 import { monthSummary } from "@/server/transactions";
 import { getClima } from "@/server/weather";
 import { sair } from "../../entrar/actions";
@@ -21,6 +22,8 @@ export default async function InicioPage({ searchParams }: { searchParams: Promi
     getClima(),
     monthSummary(db, user.id, todayISO().slice(0, 7)),
   ]);
+  const cartoes = await listCards(db, user.id);
+  const faturas = await Promise.all(cartoes.map((c) => getStatement(db, user.id, c.id, faturaAberta(c)).then((f) => ({ c, f }))));
   const maiorCategoria = Math.max(1, ...mes.porCategoria.map((c) => c.totalCents));
   const hoje = todayISO();
   const salario = nextPayday(hoje);
@@ -136,6 +139,22 @@ export default async function InicioPage({ searchParams }: { searchParams: Promi
           ))}
         </section>
       )}
+
+      {faturas.map(({ c, f }) => (
+        <Link key={c.id} href={`/cartoes/${c.id}`} className="rise flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 [animation-delay:120ms]">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="shrink-0 text-muted">
+            <rect x="2.5" y="5" width="19" height="14" rx="2.5" />
+            <path d="M2.5 10h19M6 15h4" />
+          </svg>
+          <span className="flex min-w-0 grow flex-col">
+            <span className="truncate text-sm font-bold">Fatura {c.name}</span>
+            <span className="text-xs text-muted">
+              fecha {formatShortDate(f.fechamento)} · vence {formatShortDate(f.vencimento)}
+            </span>
+          </span>
+          <span className="shrink-0 text-[15px] font-extrabold">{formatBRL(f.totalCents)}</span>
+        </Link>
+      ))}
 
       <section aria-label="Este mês" className="rise flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4 [animation-delay:160ms]">
         <div className="flex items-baseline justify-between">

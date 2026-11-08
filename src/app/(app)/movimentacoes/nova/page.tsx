@@ -7,7 +7,7 @@ import { TransactionForm } from "../TransactionForm";
 
 export const metadata: Metadata = { title: "Novo lançamento" };
 
-export default async function NovaPage({ searchParams }: { searchParams: Promise<{ tipo?: string; conta?: string }> }) {
+export default async function NovaPage({ searchParams }: { searchParams: Promise<{ tipo?: string; conta?: string; para?: string; valor?: string; desc?: string }> }) {
   const user = await requireUser();
   const [{ contas, categorias }, sp] = await Promise.all([carregarOpcoes(user.id), searchParams]);
 
@@ -24,7 +24,12 @@ export default async function NovaPage({ searchParams }: { searchParams: Promise
   }
 
   const kind = sp.tipo === "receita" || sp.tipo === "transferencia" ? sp.tipo : "despesa";
-  const conta = contas.find((c) => c.id === sp.conta)?.id ?? contas[0]!.id;
+  const para = contas.find((c) => c.id === sp.para)?.id ?? null;
+  // Pagamento de fatura: sai da primeira conta de dinheiro livre, entra no cartão
+  const conta =
+    contas.find((c) => c.id === sp.conta)?.id ??
+    (para ? contas.find((c) => c.id !== para && ["corrente", "salario", "poupanca"].includes(c.type))?.id : undefined) ??
+    contas[0]!.id;
   return (
     <>
       <header className="flex items-center gap-2">
@@ -41,10 +46,10 @@ export default async function NovaPage({ searchParams }: { searchParams: Promise
         inicial={{
           kind,
           accountId: conta,
-          toAccountId: null,
-          amount: "",
+          toAccountId: kind === "transferencia" ? para : null,
+          amount: /^[\d.,]{1,15}$/.test(sp.valor ?? "") ? sp.valor! : "",
           date: todayISO(),
-          description: "",
+          description: (sp.desc ?? "").slice(0, 120),
           categoryId: null,
           paymentMethod: null,
           status: "pago",

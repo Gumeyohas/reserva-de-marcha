@@ -226,6 +226,50 @@ export const attachments = pgTable(
   (t) => [index("attachments_transaction_idx").on(t.transactionId), unique("attachments_path").on(t.storagePath)],
 );
 
+
+// ---------------------------------------------------------------- Módulo 3: cartões e parcelas
+
+/**
+ * Compra parcelada. A compra vira UMA despesa (na data da compra, pelo valor que ainda será cobrado);
+ * o plano distribui esse valor pelas faturas, para mostrar compromissos futuros.
+ */
+export const installmentPlans = pgTable(
+  "installment_plans",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "restrict" }),
+    transactionId: uuid("transaction_id")
+      .notNull()
+      .references(() => transactions.id, { onDelete: "cascade" }),
+    totalCents: bigint("total_cents", { mode: "number" }).notNull(),
+    installments: smallint("installments").notNull(),
+    /** Fatura (mês de fechamento, AAAA-MM) da 1ª parcela. */
+    firstStatement: text("first_statement").notNull(),
+    /** Parcelas já pagas antes de começar a usar o app. */
+    paidBefore: smallint("paid_before").notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [
+    unique("installment_plans_transaction").on(t.transactionId),
+    index("installment_plans_account_idx").on(t.accountId),
+    check("installment_plans_count", sql`${t.installments} between 2 and 48`),
+    check("installment_plans_paid_before", sql`${t.paidBefore} >= 0 and ${t.paidBefore} < ${t.installments}`),
+    check("installment_plans_total", sql`${t.totalCents} > 0`),
+    check("installment_plans_first_statement", sql`${t.firstStatement} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+  ],
+);
+
+/** Preferências financeiras do usuário. */
+export const userSettings = pgTable("user_settings", {
+  userId: uuid("user_id").primaryKey(),
+  /** Renda líquida mensal (salário que cai na conta). Base do "% da renda comprometida". */
+  netIncomeCents: bigint("net_income_cents", { mode: "number" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type Institution = typeof institutions.$inferSelect;
 export type Account = typeof accounts.$inferSelect;
 export type Category = typeof categories.$inferSelect;
@@ -236,3 +280,4 @@ export type Transaction = typeof transactions.$inferSelect;
 export type TransactionKind = (typeof transactionKind.enumValues)[number];
 export type PaymentMethod = (typeof paymentMethod.enumValues)[number];
 export type Attachment = typeof attachments.$inferSelect;
+export type InstallmentPlan = typeof installmentPlans.$inferSelect;

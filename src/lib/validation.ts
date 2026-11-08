@@ -176,3 +176,59 @@ export const transactionInput = z
   });
 
 export type TransactionInput = z.infer<typeof transactionInput>;
+
+// ---------------------------------------------------------------- Parcelamentos e preferências
+
+const mesRef = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Mês da 1ª parcela inválido");
+
+export const installmentInput = z
+  .object({
+    accountId: z.uuid("Escolha o cartão"),
+    description: z.string().trim().min(1, "Descreva a compra").max(120, "Use até 120 caracteres"),
+    modo: z.enum(["total", "parcela"]).prefault("total"),
+    valor: z
+      .string()
+      .trim()
+      .transform((v, ctx) => {
+        const cents = parseBRL(v);
+        if (cents === null || cents <= 0) {
+          ctx.addIssue({ code: "custom", message: "Informe um valor maior que zero" });
+          return z.NEVER;
+        }
+        return cents;
+      }),
+    parcelas: z.coerce.number().int("Número de parcelas inválido").min(2, "Mínimo de 2 parcelas").max(48, "Máximo de 48 parcelas"),
+    date: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe a data da compra"),
+    primeiraFatura: mesRef.or(z.literal("").transform(() => null)).prefault(""),
+    pagasAntes: z.coerce.number().int().min(0, "Parcelas pagas inválidas").prefault("0"),
+    categoryId: z
+      .string()
+      .trim()
+      .transform((v) => (v === "" ? null : v))
+      .pipe(z.uuid().nullable())
+      .prefault(""),
+  })
+  .superRefine((v, ctx) => {
+    if (v.pagasAntes >= v.parcelas) ctx.addIssue({ code: "custom", message: "Parcelas já pagas precisam ser menos que o total" });
+  })
+  .transform((v) => ({ ...v, totalCents: v.modo === "parcela" ? v.valor * v.parcelas : v.valor }));
+
+export type InstallmentInput = z.infer<typeof installmentInput>;
+
+export const settingsInput = z.object({
+  netIncome: z
+    .string()
+    .trim()
+    .transform((v, ctx) => {
+      if (v === "") return null;
+      const cents = parseBRL(v);
+      if (cents === null || cents < 0) {
+        ctx.addIssue({ code: "custom", message: "Renda inválida" });
+        return z.NEVER;
+      }
+      return cents;
+    }),
+});

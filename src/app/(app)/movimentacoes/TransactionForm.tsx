@@ -136,6 +136,11 @@ export function TransactionForm({ inicial, contas, categorias }: { inicial: Inic
         />
       </label>
 
+      {kind === "despesa" && !inicial.id && contas.find((c) => c.id === accountId)?.type === "cartao_credito" && (
+        <a href={`/cartoes/${accountId}/parcelada`} className="-mb-2 rounded-xl bg-surface-2 px-3 py-2 text-xs font-semibold">
+          Compra parcelada? <span className="text-accent">Registrar como parcelamento</span>
+        </a>
+      )}
       <div className={kind === "transferencia" ? "grid grid-cols-2 gap-2" : ""}>
         <label className={label}>
           {kind === "receita" ? "Entrou em" : kind === "transferencia" ? "Saiu de" : "Pago com"}
