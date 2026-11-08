@@ -4,13 +4,15 @@ import type { DB } from "@/db/types";
 import { summarizeBalances } from "@/lib/accounts";
 import type { AccountInput } from "@/lib/validation";
 import { audit } from "./audit";
+import { balanceDeltas } from "./transactions";
 import { DomainError, isUniqueViolation } from "./errors";
 
 export async function listAccounts(db: DB, userId: string, opts: { includeArchived?: boolean } = {}) {
   const where = opts.includeArchived
     ? eq(accounts.userId, userId)
     : and(eq(accounts.userId, userId), eq(accounts.archived, false));
-  return db
+  const [rows, deltas] = await Promise.all([
+    db
     .select({
       id: accounts.id,
       name: accounts.name,
@@ -27,17 +29,18 @@ export async function listAccounts(db: DB, userId: string, opts: { includeArchiv
     .from(accounts)
     .innerJoin(institutions, eq(institutions.id, accounts.institutionId))
     .where(where)
-    .orderBy(asc(institutions.name), asc(accounts.name));
+    .orderBy(asc(institutions.name), asc(accounts.name)),
+    balanceDeltas(db, userId),
+  ]);
+  // Saldo atual = saldo inicial + lançamentos pagos (receitas, despesas e transferências)
+  return rows.map((r) => ({ ...r, balanceCents: r.openingBalanceCents + (deltas.get(r.id) ?? 0) }));
 }
 
 export type AccountRow = Awaited<ReturnType<typeof listAccounts>>[number];
 
-/**
- * Saldo atual da conta. No módulo 1 é o saldo inicial informado;
- * a partir do módulo 2 soma as movimentações.
- */
-export function currentBalance(a: Pick<AccountRow, "openingBalanceCents">): number {
-  return a.openingBalanceCents;
+/** Saldo atual da conta: saldo inicial + lançamentos pagos. */
+export function currentBalance(a: Pick<AccountRow, "balanceCents">): number {
+  return a.balanceCents;
 }
 
 export async function getBalanceSummary(db: DB, userId: string) {

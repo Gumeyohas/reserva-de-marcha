@@ -10,5 +10,6 @@ if (!url) throw new Error("DATABASE_URL não configurada");
 const sql = postgres(url, { max: 1, prepare: false });
 await migrate(drizzle(sql), { migrationsFolder: "./drizzle" });
 await sql.unsafe(readFileSync("./supabase/rls.sql", "utf8"));
+await sql.unsafe(readFileSync("./supabase/storage.sql", "utf8"));
 await sql.end();
 console.log("Migrações e políticas de acesso aplicadas.");

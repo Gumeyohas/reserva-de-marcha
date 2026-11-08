@@ -128,9 +128,156 @@ export const auditLog = pgTable(
   (t) => [index("audit_user_at_idx").on(t.userId, t.at)],
 );
 
+
+// ---------------------------------------------------------------- Módulo 2: movimentações
+
+export const transactionKind = pgEnum("transaction_kind", ["receita", "despesa", "transferencia"]);
+
+export const paymentMethod = pgEnum("payment_method", [
+  "pix",
+  "debito",
+  "credito",
+  "dinheiro",
+  "boleto",
+  "transferencia",
+  "beneficio",
+  "outro",
+]);
+
+/** pago: já afetou o saldo · pendente: vai acontecer/aguarda pagamento (não afeta o saldo). */
+export const transactionStatus = pgEnum("transaction_status", ["pago", "pendente"]);
+
+/** confirmado: conferido pelo usuário · a_confirmar: veio de anotação/importação e falta conferir. */
+export const confirmation = pgEnum("confirmation", ["confirmado", "a_confirmar"]);
+
+export const transactions = pgTable(
+  "transactions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull(),
+    kind: transactionKind("kind").notNull(),
+    /** Conta de origem (despesa, transferência) ou de destino (receita). */
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "restrict" }),
+    /** Só em transferência: conta que recebe. Pagar fatura do cartão é uma transferência. */
+    toAccountId: uuid("to_account_id").references(() => accounts.id, { onDelete: "restrict" }),
+    /** Sempre positivo; o sentido vem de `kind`. */
+    amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
+    /** Pode ficar vazia quando a data é desconhecida (nunca inventamos datas). */
+    date: date("date", { mode: "string" }),
+    description: text("description").notNull(),
+    /** Chave normalizada do estabelecimento, usada para aprender a categoria. */
+    merchantKey: text("merchant_key"),
+    categoryId: uuid("category_id").references(() => categories.id, { onDelete: "restrict" }),
+    paymentMethod: paymentMethod("payment_method"),
+    status: transactionStatus("status").notNull().default("pago"),
+    confirmation: confirmation("confirmation").notNull().default("confirmado"),
+    recurring: boolean("recurring").notNull().default(false),
+    notes: text("notes"),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    index("transactions_user_date_idx").on(t.userId, t.date),
+    index("transactions_account_idx").on(t.accountId),
+    index("transactions_to_account_idx").on(t.toAccountId),
+    index("transactions_category_idx").on(t.categoryId),
+    check("transactions_amount_positive", sql`${t.amountCents} > 0`),
+    check(
+      "transactions_transfer_shape",
+      sql`(${t.kind} = 'transferencia' and ${t.toAccountId} is not null and ${t.toAccountId} <> ${t.accountId} and ${t.categoryId} is null)
+        or (${t.kind} <> 'transferencia' and ${t.toAccountId} is null)`,
+    ),
+  ],
+);
+
+/** O que o app aprendeu: estabelecimento → categoria, a partir das suas classificações. */
+export const merchantRules = pgTable(
+  "merchant_rules",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull(),
+    merchantKey: text("merchant_key").notNull(),
+    categoryId: uuid("category_id")
+      .notNull()
+      .references(() => categories.id, { onDelete: "cascade" }),
+    hits: integer("hits").notNull().default(1),
+    ...timestamps,
+  },
+  (t) => [unique("merchant_rules_user_key").on(t.userId, t.merchantKey), index("merchant_rules_category_idx").on(t.categoryId)],
+);
+
+/** Comprovantes e notas fiscais, guardados no bucket privado "comprovantes" do Supabase Storage. */
+export const attachments = pgTable(
+  "attachments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull(),
+    transactionId: uuid("transaction_id")
+      .notNull()
+      .references(() => transactions.id, { onDelete: "cascade" }),
+    storagePath: text("storage_path").notNull(),
+    fileName: text("file_name").notNull(),
+    mimeType: text("mime_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("attachments_transaction_idx").on(t.transactionId), unique("attachments_path").on(t.storagePath)],
+);
+
+
+// ---------------------------------------------------------------- Módulo 3: cartões e parcelas
+
+/**
+ * Compra parcelada. A compra vira UMA despesa (na data da compra, pelo valor que ainda será cobrado);
+ * o plano distribui esse valor pelas faturas, para mostrar compromissos futuros.
+ */
+export const installmentPlans = pgTable(
+  "installment_plans",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "restrict" }),
+    transactionId: uuid("transaction_id")
+      .notNull()
+      .references(() => transactions.id, { onDelete: "cascade" }),
+    totalCents: bigint("total_cents", { mode: "number" }).notNull(),
+    installments: smallint("installments").notNull(),
+    /** Fatura (mês de fechamento, AAAA-MM) da 1ª parcela. */
+    firstStatement: text("first_statement").notNull(),
+    /** Parcelas já pagas antes de começar a usar o app. */
+    paidBefore: smallint("paid_before").notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [
+    unique("installment_plans_transaction").on(t.transactionId),
+    index("installment_plans_account_idx").on(t.accountId),
+    check("installment_plans_count", sql`${t.installments} between 2 and 48`),
+    check("installment_plans_paid_before", sql`${t.paidBefore} >= 0 and ${t.paidBefore} < ${t.installments}`),
+    check("installment_plans_total", sql`${t.totalCents} > 0`),
+    check("installment_plans_first_statement", sql`${t.firstStatement} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+  ],
+);
+
+/** Preferências financeiras do usuário. */
+export const userSettings = pgTable("user_settings", {
+  userId: uuid("user_id").primaryKey(),
+  /** Renda líquida mensal (salário que cai na conta). Base do "% da renda comprometida". */
+  netIncomeCents: bigint("net_income_cents", { mode: "number" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type Institution = typeof institutions.$inferSelect;
 export type Account = typeof accounts.$inferSelect;
 export type Category = typeof categories.$inferSelect;
 export type AccountType = (typeof accountType.enumValues)[number];
 export type InstitutionKind = (typeof institutionKind.enumValues)[number];
 export type CategoryKind = (typeof categoryKind.enumValues)[number];
+export type Transaction = typeof transactions.$inferSelect;
+export type TransactionKind = (typeof transactionKind.enumValues)[number];
+export type PaymentMethod = (typeof paymentMethod.enumValues)[number];
+export type Attachment = typeof attachments.$inferSelect;
+export type InstallmentPlan = typeof installmentPlans.$inferSelect;
