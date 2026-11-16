@@ -37,13 +37,13 @@ describe("cartões, faturas e parcelas", () => {
     await createInstallmentPlan(
       ctx.db,
       USER_A,
-      installmentInput.parse({ accountId: cartao, description: "OLX Guilherme", modo: "parcela", valor: "231,39", parcelas: "10", date: "2026-07-20", primeiraFatura: "2026-08", pagasAntes: "3" }),
+      installmentInput.parse({ accountId: cartao, description: "Loja Exemplo", modo: "parcela", valor: "231,39", parcelas: "10", date: "2026-07-20", primeiraFatura: "2026-08", pagasAntes: "3" }),
     );
     const card = (await listCards(ctx.db, USER_A)).find((c) => c.id === cartao)!;
     expect(card.dividaCents).toBe(120000 + 23139 * 7); // 1.200 + 7 × 231,39
     expect(card.disponivelCents).toBe(600000 - card.dividaCents);
     const nov = await getStatement(ctx.db, USER_A, cartao, "2026-11", hoje);
-    expect(nov.itens.find((i) => i.descricao === "OLX Guilherme")?.parcela).toBe("4/10");
+    expect(nov.itens.find((i) => i.descricao === "Loja Exemplo")?.parcela).toBe("4/10");
   });
 
   it("compra à vista entra na fatura pelo fechamento; estorno abate", async () => {
@@ -72,7 +72,7 @@ describe("cartões, faturas e parcelas", () => {
     expect(c.linhas[0]).toMatchObject({ fatura: "2026-11", parcelasCents: 40000 + 23139, percentual: 17 });
     expect(c.linhas[2]).toMatchObject({ fatura: "2027-01", parcelasCents: 40000 + 23139 });
     expect(c.linhas[3]!.parcelasCents).toBe(23139);
-    expect(c.planos[0]!.description).toBe("OLX Guilherme");
+    expect(c.planos[0]!.description).toBe("Loja Exemplo");
     expect((await commitments(ctx.db, USER_B, 6, hoje)).planos).toHaveLength(0);
   });
 

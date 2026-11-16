@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { isAllowedEmail } from "@/lib/auth";
 import { novaSenhaInput } from "@/lib/password";
@@ -38,11 +39,15 @@ export async function pedirRedefinicao(_prev: string | null, form: FormData): Pr
   const host = h.get("x-forwarded-host") ?? h.get("host");
   const proto = h.get("x-forwarded-proto") ?? "https";
   const base = process.env.NEXT_PUBLIC_SITE_URL ?? `${proto}://${host}`;
-  const supabase = await createSupabaseServer();
-  // O Supabase só aceita redirecionar para endereços da lista de URLs permitidas do projeto
-  const { error } = await supabase.auth.resetPasswordForEmail(email.data, {
-    redirectTo: `${base}/auth/confirm?next=/redefinir-senha`,
+  // Fluxo "implícito": o link do e-mail traz a sessão no endereço (#access_token…), então funciona
+  // em qualquer navegador — inclusive quando o Outlook/Gmail abre o link no próprio navegador deles.
+  // (O fluxo PKCE padrão só funciona no mesmo navegador em que o reset foi pedido.)
+  const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    auth: { flowType: "implicit", persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
+  // O Supabase só aceita redirecionar para endereços da lista de URLs permitidas do projeto;
+  // se não estiver lá, ele usa a Site URL e a tela de login repassa a sessão (ver RecoveryHashRedirect).
+  const { error } = await supabase.auth.resetPasswordForEmail(email.data, { redirectTo: `${base}/auth/recuperar` });
   if (error) console.error("resetPasswordForEmail", error.status, error.code);
   return MSG_ENVIO;
 }

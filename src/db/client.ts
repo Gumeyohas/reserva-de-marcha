@@ -10,7 +10,7 @@ function connect() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL não configurada");
   // prepare:false é exigido pelo pooler de transações do Supabase
-  return postgres(url, { prepare: false, max: 5 });
+  return postgres(url, { prepare: false, max: Number(process.env.DB_POOL_MAX ?? 5) });
 }
 
 const sql = globalForDb.sql ?? connect();

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Mascote } from "@/components/Mascote";
 import { getClima } from "@/server/weather";
 import { LoginForm } from "./LoginForm";
+import { RecoveryHashRedirect } from "./RecoveryHashRedirect";
 
 export const metadata: Metadata = { title: "Entrar" };
 
@@ -10,6 +11,7 @@ export default async function EntrarPage({ searchParams }: { searchParams: Promi
   const [clima, { erro }] = await Promise.all([getClima(), searchParams]);
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 px-4 py-10">
+      <RecoveryHashRedirect />
       <div className="flex flex-col items-center gap-3 text-center">
         <Mascote estado="trabalhando" tamanho={200} clima={clima} />
         <span className="font-pixel text-xs text-accent">RESERVA DE MARCHA</span>

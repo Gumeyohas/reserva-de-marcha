@@ -120,12 +120,20 @@ export default async function MovimentacoesPage({ searchParams }: { searchParams
     <>
       <header className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-extrabold tracking-tight">Movimentações</h1>
+        <div className="flex gap-2">
+        <Link href="/importar" className="flex h-11 items-center gap-1 rounded-xl border border-line bg-surface px-3 text-sm font-bold">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 3v12M7 10l5 5 5-5M4 21h16" />
+          </svg>
+          Importar
+        </Link>
         <Link href="/movimentacoes/nova" className="flex h-11 items-center gap-1 rounded-xl bg-accent px-4 text-sm font-bold text-white dark:text-ink">
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
             <path d="M12 5v14M5 12h14" />
           </svg>
           Novo
         </Link>
+        </div>
       </header>
 
       <nav aria-label="Mês" className="flex items-center justify-between rounded-2xl border border-line bg-surface p-1">

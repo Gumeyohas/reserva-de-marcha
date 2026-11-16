@@ -2,6 +2,29 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.6.0] — 2026-11-16
+
+### Módulo 4 — Importação e conciliação
+
+- **Importar** (em Movimentações): fatura do cartão Nubank (PDF), extrato Pluxee (PDF), extratos de banco em OFX e CSV (Nubank conta, Nubank cartão, Bradesco/Itaú em Latin-1, genérico).
+- Conta detectada pelo arquivo (fatura → cartão Nubank; Pluxee → VR).
+- **Tela de conferência** antes de gravar: marcar/desmarcar, categoria sugerida (aprendida ou por palavra-chave), conta de origem/destino das transferências.
+- **Duplicatas:** cada lançamento tem uma impressão digital; reimportar o mesmo arquivo não duplica. Lançamentos feitos à mão com mesmo valor e data próxima aparecem desmarcados.
+- **Parcelas da fatura viram parcelamentos** (ex.: OLX 4/10 → 3 parcelas já pagas antes do app). A fatura seguinte reconhece o parcelamento já cadastrado.
+- Pagamento de fatura no extrato do banco vira **transferência para o cartão** (não é gasto); na fatura, vem desmarcado para não contar duas vezes.
+- IOF vai para "Juros e tarifas"; estornos abatem a fatura; crédito com juros (limite convertido em saldo) vem desmarcado para decisão.
+- Conferência da soma lida com o total da fatura; aviso se não bater.
+- Ajuste do saldo inicial para bater com o saldo do extrato (Pluxee, OFX).
+- Histórico de importações com **desfazer**.
+
+### Corrigido
+
+- **Esqueci minha senha:** o link agora funciona em qualquer navegador (inclusive o do Outlook/Gmail). Antes, o fluxo PKCE exigia abrir o link no mesmo navegador e levava de volta ao login. Link expirado/já usado mostra aviso e botão para pedir outro.
+
+### Testes
+
+- 98 testes automatizados + testes de ponta a ponta no navegador (reset de senha: 6 cenários; importação: 9 passos pela interface).
+
 ## [0.5.2] — 2026-11-16
 
 ### Corrigido

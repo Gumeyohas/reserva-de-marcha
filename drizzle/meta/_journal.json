@@ -36,6 +36,13 @@
       "when": 1794110597988,
       "tag": "0004_cartoes_parcelas",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794865811567,
+      "tag": "0005_importacao",
+      "breakpoints": true
     }
   ]
 }
