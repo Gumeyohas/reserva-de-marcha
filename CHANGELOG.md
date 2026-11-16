@@ -2,6 +2,12 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.5.2] — 2026-11-16
+
+### Corrigido
+
+- O Supabase gratuito pausa o projeto após ~7 dias sem uso, deixando o app travado. Tarefa diária da Vercel (`/api/manter-ativo`, 08:17 em Brasília) faz uma consulta mínima para mantê-lo ativo.
+
 ## [0.5.1] — 2026-11-16
 
 ### Desempenho

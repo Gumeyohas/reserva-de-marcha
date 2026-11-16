@@ -21,7 +21,7 @@ export async function proxy(request: NextRequest) {
 
   const path = request.nextUrl.pathname;
   // Login, "esqueci minha senha" e o destino do link do e-mail ficam abertos
-  const isPublic = path.startsWith("/entrar") || path.startsWith("/auth/");
+  const isPublic = path.startsWith("/entrar") || path.startsWith("/auth/") || path === "/api/manter-ativo";
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = "/entrar";
