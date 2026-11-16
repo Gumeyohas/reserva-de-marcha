@@ -106,7 +106,7 @@ async function validarReferencias(db: DB, userId: string, input: TransactionInpu
 }
 
 /** Aprende: este estabelecimento passa a sugerir esta categoria. */
-async function aprender(db: DB, userId: string, key: string | null, categoryId: string | null) {
+export async function aprender(db: DB, userId: string, key: string | null, categoryId: string | null) {
   if (!key || !categoryId) return;
   await db
     .insert(merchantRules)

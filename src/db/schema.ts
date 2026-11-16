@@ -13,6 +13,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
@@ -175,6 +176,9 @@ export const transactions = pgTable(
     confirmation: confirmation("confirmation").notNull().default("confirmado"),
     recurring: boolean("recurring").notNull().default(false),
     notes: text("notes"),
+    /** Impressão digital do lançamento importado (evita importar o mesmo lançamento duas vezes). */
+    importHash: text("import_hash"),
+    importBatchId: uuid("import_batch_id"),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     ...timestamps,
   },
@@ -183,6 +187,8 @@ export const transactions = pgTable(
     index("transactions_account_idx").on(t.accountId),
     index("transactions_to_account_idx").on(t.toAccountId),
     index("transactions_category_idx").on(t.categoryId),
+    uniqueIndex("transactions_import_hash").on(t.userId, t.importHash).where(sql`${t.importHash} is not null`),
+    index("transactions_import_batch_idx").on(t.importBatchId),
     check("transactions_amount_positive", sql`${t.amountCents} > 0`),
     check(
       "transactions_transfer_shape",
@@ -269,6 +275,28 @@ export const userSettings = pgTable("user_settings", {
   netIncomeCents: bigint("net_income_cents", { mode: "number" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+
+// ---------------------------------------------------------------- Módulo 4: importação
+
+/** Cada arquivo importado (fatura, extrato), para histórico e para desfazer se precisar. */
+export const importBatches = pgTable(
+  "import_batches",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "restrict" }),
+    formato: text("formato").notNull(),
+    fileName: text("file_name").notNull(),
+    periodo: text("periodo"),
+    importados: integer("importados").notNull().default(0),
+    ignorados: integer("ignorados").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("import_batches_user_idx").on(t.userId, t.createdAt), index("import_batches_account_idx").on(t.accountId)],
+);
 
 export type Institution = typeof institutions.$inferSelect;
 export type Account = typeof accounts.$inferSelect;
