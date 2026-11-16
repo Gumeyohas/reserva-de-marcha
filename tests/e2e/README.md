@@ -15,5 +15,6 @@ NEXT_PUBLIC_SITE_URL=http://localhost:3460 PORT=3460 npx next start &
 
 # 3. Testes
 APP_URL=http://localhost:3460 node tests/e2e/reset-senha.e2e.mjs
+node tests/e2e/inicio.e2e.mjs     # Início de usuário novo e aviso de senha alterada
 node tests/e2e/importar.e2e.mjs   # usa FATURA_PDF e PLUXEE_PDF (PDFs fictícios no formato real)
 ```

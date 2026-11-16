@@ -2,6 +2,16 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.6.1] — 2026-11-16
+
+### Corrigido
+- Início (e outras telas) carregando para sempre em produção: o pooler de transações do
+  Supabase deixava presas as consultas paralelas (o banco ficava em `ClientRead`). O app agora
+  usa o modo de sessão do pooler (porta 5432) automaticamente; `DB_POOLER_MODE=transaction`
+  volta ao modo anterior.
+- Conexões ociosas são fechadas após 20 s e renovadas a cada 5 min, para não reaproveitar
+  sockets mortos depois que a função da Vercel fica parada.
+
 ## [0.6.0] — 2026-11-16
 
 ### Módulo 4 — Importação e conciliação
