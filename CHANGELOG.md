@@ -2,6 +2,17 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.5.1] — 2026-11-16
+
+### Desempenho
+
+- Sessão validada pela assinatura do token (`getClaims`), sem ir ao servidor de Auth a cada clique; antes eram até 3 chamadas por tela.
+- Verificação de usuário, contas, cartões, categorias e renda memorizadas por requisição: o Início deixou de repetir as mesmas consultas (de ~16 para ~8 idas ao banco, metade em paralelo).
+- Estrutura inicial (seed) conferida uma vez por instância do servidor, não a cada tela.
+- Tela de carregamento imediata (mascote "pensando") ao navegar.
+- Previsão do tempo espera no máximo 1,5 s.
+- Ao salvar o nome em Ajustes, a sessão é renovada para ele aparecer na hora.
+
 ## [0.5.0] — 2026-11-08
 
 ### Módulo 3 — Cartões, faturas e parcelas

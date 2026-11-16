@@ -19,6 +19,8 @@ export async function salvarNome(_prev: FormState, form: FormData): Promise<Form
   const supabase = await createSupabaseServer();
   const { error } = await supabase.auth.updateUser({ data: { name: parsed.data.name } });
   if (error) return { ok: false, message: "Não foi possível salvar. Tente de novo." };
+  // O nome vai dentro do token: renova a sessão para ele aparecer já
+  await supabase.auth.refreshSession();
   revalidatePath("/", "layout");
   return { ok: true, message: "Nome salvo" };
 }

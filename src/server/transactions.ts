@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { and, asc, desc, eq, gte, ilike, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { accounts, attachments, categories, installmentPlans, merchantRules, transactions, type TransactionKind } from "@/db/schema";
@@ -200,7 +201,7 @@ export async function suggestCategory(db: DB, userId: string, description: strin
  * Variação de saldo por conta, somando os lançamentos pagos.
  * Despesa e transferência saem da origem; receita e transferência entram no destino.
  */
-export async function balanceDeltas(db: DB, userId: string): Promise<Map<string, number>> {
+export const balanceDeltas = cache(async function balanceDeltas(db: DB, userId: string): Promise<Map<string, number>> {
   const base = and(eq(transactions.userId, userId), isNull(transactions.deletedAt), eq(transactions.status, "pago"));
   const [origem, entrada] = await Promise.all([
     db
@@ -220,7 +221,7 @@ export async function balanceDeltas(db: DB, userId: string): Promise<Map<string,
   const m = new Map<string, number>();
   for (const r of [...origem, ...entrada]) if (r.id) m.set(r.id, (m.get(r.id) ?? 0) + Number(r.total));
   return m;
-}
+});
 
 export interface ResumoMes {
   receitasCents: number;

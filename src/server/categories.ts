@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { and, asc, eq } from "drizzle-orm";
 import { categories, type Category } from "@/db/schema";
 import type { DB } from "@/db/types";
@@ -9,7 +10,7 @@ export interface CategoryNode extends Category {
   children: Category[];
 }
 
-export async function listCategoryTree(db: DB, userId: string, opts: { includeArchived?: boolean } = {}) {
+export const listCategoryTree = cache(async function listCategoryTree(db: DB, userId: string, opts: { includeArchived?: boolean } = {}) {
   const rows = await db
     .select()
     .from(categories)
@@ -23,7 +24,7 @@ export async function listCategoryTree(db: DB, userId: string, opts: { includeAr
   const byId = new Map(roots.map((r) => [r.id, r]));
   for (const r of rows) if (r.parentId) byId.get(r.parentId)?.children.push(r);
   return roots;
-}
+});
 
 async function getOwned(db: DB, userId: string, id: string) {
   const [row] = await db

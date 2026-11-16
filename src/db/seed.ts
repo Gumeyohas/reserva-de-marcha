@@ -7,7 +7,17 @@ import type { DB } from "./types";
  * Cria a estrutura inicial do usuário. Idempotente: rodar de novo não duplica nada
  * e não recria o que o usuário renomeou ou arquivou.
  */
+const jaVerificados = new Set<string>();
+
 export async function seedUser(db: DB, userId: string): Promise<{ created: boolean }> {
+  // Depois da primeira verificação, esta instância do servidor não consulta o banco de novo
+  if (jaVerificados.has(userId)) return { created: false };
+  const r = await seedUserNoCache(db, userId);
+  jaVerificados.add(userId);
+  return r;
+}
+
+async function seedUserNoCache(db: DB, userId: string): Promise<{ created: boolean }> {
   const existing = await db
     .select({ id: categories.id })
     .from(categories)
