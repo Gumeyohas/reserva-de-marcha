@@ -14,9 +14,10 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims confere a assinatura do token localmente (chaves públicas em cache) e renova a sessão
+  // quando necessário, sem uma chamada ao servidor de Auth a cada requisição.
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims?.sub ? data.claims : null;
 
   const path = request.nextUrl.pathname;
   // Login, "esqueci minha senha" e o destino do link do e-mail ficam abertos

@@ -17,7 +17,7 @@ const URL_API =
  */
 export async function getClima(): Promise<Clima | null> {
   try {
-    const res = await fetch(URL_API, { next: { revalidate: 1200 }, signal: AbortSignal.timeout(3000) });
+    const res = await fetch(URL_API, { next: { revalidate: 1200 }, signal: AbortSignal.timeout(1500) });
     if (!res.ok) return null;
     return parseOpenMeteo(await res.json(), LOCAL.nome);
   } catch {

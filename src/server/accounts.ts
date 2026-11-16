@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { and, asc, eq } from "drizzle-orm";
 import { accounts, institutions } from "@/db/schema";
 import type { DB } from "@/db/types";
@@ -7,7 +8,7 @@ import { audit } from "./audit";
 import { balanceDeltas } from "./transactions";
 import { DomainError, isUniqueViolation } from "./errors";
 
-export async function listAccounts(db: DB, userId: string, opts: { includeArchived?: boolean } = {}) {
+export const listAccounts = cache(async function listAccounts(db: DB, userId: string, opts: { includeArchived?: boolean } = {}) {
   const where = opts.includeArchived
     ? eq(accounts.userId, userId)
     : and(eq(accounts.userId, userId), eq(accounts.archived, false));
@@ -34,7 +35,7 @@ export async function listAccounts(db: DB, userId: string, opts: { includeArchiv
   ]);
   // Saldo atual = saldo inicial + lançamentos pagos (receitas, despesas e transferências)
   return rows.map((r) => ({ ...r, balanceCents: r.openingBalanceCents + (deltas.get(r.id) ?? 0) }));
-}
+});
 
 export type AccountRow = Awaited<ReturnType<typeof listAccounts>>[number];
 

@@ -16,13 +16,13 @@ export const metadata: Metadata = { title: "Início" };
 export default async function InicioPage({ searchParams }: { searchParams: Promise<{ senha?: string }> }) {
   const { senha } = await searchParams;
   const user = await requireUser();
-  const [resumo, contas, clima, mes] = await Promise.all([
+  const [resumo, contas, clima, mes, cartoes] = await Promise.all([
     getBalanceSummary(db, user.id),
     listAccounts(db, user.id),
     getClima(),
     monthSummary(db, user.id, todayISO().slice(0, 7)),
+    listCards(db, user.id),
   ]);
-  const cartoes = await listCards(db, user.id);
   const faturas = await Promise.all(cartoes.map((c) => getStatement(db, user.id, c.id, faturaAberta(c)).then((f) => ({ c, f }))));
   const maiorCategoria = Math.max(1, ...mes.porCategoria.map((c) => c.totalCents));
   const hoje = todayISO();

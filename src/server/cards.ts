@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { and, eq, gte, inArray, isNull, lt } from "drizzle-orm";
 import { categories, installmentPlans, transactions, userSettings } from "@/db/schema";
 import type { DB } from "@/db/types";
@@ -19,7 +20,7 @@ import { listAccounts } from "./accounts";
 import { audit } from "./audit";
 import { DomainError } from "./errors";
 
-export async function listCards(db: DB, userId: string) {
+export const listCards = cache(async function listCards(db: DB, userId: string) {
   const contas = await listAccounts(db, userId);
   return contas
     .filter((c) => c.type === "cartao_credito" && c.closingDay && c.dueDay)
@@ -33,7 +34,7 @@ export async function listCards(db: DB, userId: string) {
         disponivelCents: c.creditLimitCents != null ? c.creditLimitCents - dividaCents : null,
       };
     });
-}
+});
 export type Card = Awaited<ReturnType<typeof listCards>>[number];
 
 async function getCard(db: DB, userId: string, cardId: string): Promise<Card> {
@@ -235,10 +236,10 @@ export function faturaAberta(card: Pick<Card, "closingDay">, hoje = todayISO()):
   return faturaDaCompra(hoje, card.closingDay);
 }
 
-export async function getNetIncome(db: DB, userId: string): Promise<number | null> {
+export const getNetIncome = cache(async function getNetIncome(db: DB, userId: string): Promise<number | null> {
   const [s] = await db.select({ v: userSettings.netIncomeCents }).from(userSettings).where(eq(userSettings.userId, userId));
   return s?.v ?? null;
-}
+});
 
 export async function setNetIncome(db: DB, userId: string, cents: number | null) {
   await db
