@@ -5,6 +5,9 @@ import { cookies } from "next/headers";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { createSupabaseServer } from "@/lib/supabase/server";
+import { db } from "@/db/client";
+import { parseBRL } from "@/lib/money";
+import { setSettings } from "@/server/settings";
 
 export type FormState = { ok: boolean; message: string } | null;
 
@@ -35,4 +38,25 @@ export async function definirTema(form: FormData) {
     jar.delete("tema");
   }
   revalidatePath("/", "layout");
+}
+
+const CAMPOS = {
+  healthAllowance: { coluna: "healthAllowanceCents", nome: "Limite do auxílio-saúde" },
+  savingsGoal: { coluna: "savingsGoalCents", nome: "Meta de poupança" },
+} as const;
+
+/** Salva um valor em reais das preferências (limite do auxílio-saúde, meta de poupança). */
+export async function salvarValor(_prev: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const campo = String(form.get("campo") ?? "") as keyof typeof CAMPOS;
+  const c = CAMPOS[campo];
+  if (!c) return { ok: false, message: "Campo inválido" };
+  const bruto = String(form.get("valor") ?? "").trim();
+  const cents = bruto === "" ? null : parseBRL(bruto);
+  if (bruto !== "" && (cents === null || cents < 0)) return { ok: false, message: `${c.nome}: valor inválido` };
+  await setSettings(db, user.id, { [c.coluna]: cents });
+  revalidatePath("/ajustes");
+  revalidatePath("/orcamento");
+  revalidatePath("/beneficios");
+  return { ok: true, message: `${c.nome} salvo` };
 }

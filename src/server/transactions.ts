@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { and, asc, desc, eq, gte, ilike, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { accounts, attachments, categories, installmentPlans, merchantRules, transactions, type TransactionKind } from "@/db/schema";
+import { accounts, attachments, categories, installmentPlans, merchantRules, reimbursements, transactions, type TransactionKind } from "@/db/schema";
 import type { DB } from "@/db/types";
 import { merchantKey, sugerirCategoria, type Sugestao } from "@/lib/merchant";
 import type { TransactionInput } from "@/lib/validation";
@@ -19,7 +19,7 @@ export interface ListFilters {
   busca?: string;
 }
 
-function intervaloDoMes(mes: string): { inicio: string; fim: string } {
+export function intervaloDoMes(mes: string): { inicio: string; fim: string } {
   const [y, m] = mes.split("-").map(Number) as [number, number];
   const fimY = m === 12 ? y + 1 : y;
   const fimM = m === 12 ? 1 : m + 1;
@@ -61,6 +61,7 @@ export async function listTransactions(db: DB, userId: string, f: ListFilters = 
       categoryId: transactions.categoryId,
       categoryName: categories.name,
       categoryColor: categories.color,
+      reimbursesId: transactions.reimbursesId,
       anexos: sql<number>`(select count(*)::int from ${attachments} where ${attachments.transactionId} = ${transactions.id})`,
     })
     .from(transactions)
@@ -174,7 +175,14 @@ export async function updateTransaction(db: DB, userId: string, id: string, inpu
 
 /** Exclusão lógica: o lançamento some das telas e do saldo, mas continua no banco e na auditoria. */
 export async function deleteTransaction(db: DB, userId: string, id: string) {
-  await getTransaction(db, userId, id);
+  const atual = await getTransaction(db, userId, id);
+  if (atual.reimbursesId) {
+    // Apagar o crédito do reembolso devolve o pedido para "enviado"
+    await db
+      .update(reimbursements)
+      .set({ status: "enviado", receivedCents: null, receivedDate: null, creditId: null, updatedAt: new Date() })
+      .where(and(eq(reimbursements.userId, userId), eq(reimbursements.creditId, id)));
+  }
   await db
     .update(transactions)
     .set({ deletedAt: new Date() })
@@ -229,6 +237,8 @@ export interface ResumoMes {
   transferidoCents: number;
   aConfirmar: number;
   semData: number;
+  /** Reembolsos recebidos que compensam despesas deste mês (já descontados de despesasCents). */
+  reembolsadoCents: number;
   porCategoria: { id: string | null; nome: string; cor: string; totalCents: number }[];
 }
 
@@ -237,11 +247,13 @@ export async function monthSummary(db: DB, userId: string, mes: string): Promise
   const { inicio, fim } = intervaloDoMes(mes);
   const doMes = and(eq(transactions.userId, userId), isNull(transactions.deletedAt), gte(transactions.date, inicio), lt(transactions.date, fim));
   const mae = alias(categories, "mae");
-  const [totais, cats, pend] = await Promise.all([
+  const orig = alias(transactions, "orig");
+  const [totais, cats, pend, reemb] = await Promise.all([
     db
       .select({ kind: transactions.kind, total: sql<string>`sum(${transactions.amountCents})` })
       .from(transactions)
-      .where(doMes)
+      // Crédito de reembolso não é receita: ele compensa a despesa (abaixo)
+      .where(and(doMes, isNull(transactions.reimbursesId)))
       .groupBy(transactions.kind),
     db
       .select({
@@ -263,14 +275,47 @@ export async function monthSummary(db: DB, userId: string, mes: string): Promise
       })
       .from(transactions)
       .where(and(eq(transactions.userId, userId), isNull(transactions.deletedAt))),
+    // Reembolsos cuja despesa original é deste mês, pela categoria da despesa
+    db
+      .select({
+        id: sql<string | null>`coalesce(${mae.id}, ${categories.id})`,
+        total: sql<string>`sum(${transactions.amountCents})`,
+      })
+      .from(transactions)
+      .innerJoin(orig, eq(orig.id, transactions.reimbursesId))
+      .leftJoin(categories, eq(categories.id, orig.categoryId))
+      .leftJoin(mae, eq(mae.id, categories.parentId))
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          isNull(transactions.deletedAt),
+          eq(transactions.status, "pago"),
+          isNull(orig.deletedAt),
+          gte(orig.date, inicio),
+          lt(orig.date, fim),
+        ),
+      )
+      .groupBy(sql`1`),
   ]);
   const t = Object.fromEntries(totais.map((r) => [r.kind, Number(r.total)]));
+  const reembPorCat = new Map(reemb.map((r) => [r.id, Number(r.total)]));
+  const reembolsadoCents = reemb.reduce((s, r) => s + Number(r.total), 0);
+  const porCategoria = cats
+    .map((c) => ({
+      id: c.id,
+      nome: c.nome ?? "Sem categoria",
+      cor: c.cor ?? "#5A6470",
+      totalCents: Math.max(0, Number(c.total) - (reembPorCat.get(c.id) ?? 0)),
+    }))
+    .filter((c) => c.totalCents > 0)
+    .sort((a, b) => b.totalCents - a.totalCents);
   return {
     receitasCents: t.receita ?? 0,
-    despesasCents: t.despesa ?? 0,
+    despesasCents: Math.max(0, (t.despesa ?? 0) - reembolsadoCents),
     transferidoCents: t.transferencia ?? 0,
     aConfirmar: pend[0]?.aConfirmar ?? 0,
     semData: pend[0]?.semData ?? 0,
-    porCategoria: cats.map((c) => ({ id: c.id, nome: c.nome ?? "Sem categoria", cor: c.cor ?? "#5A6470", totalCents: Number(c.total) })),
+    reembolsadoCents,
+    porCategoria,
   };
 }

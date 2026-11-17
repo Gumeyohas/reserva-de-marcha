@@ -14,7 +14,7 @@ export default async function ImportarPage() {
   const [{ contas, categorias }, lotes] = await Promise.all([carregarOpcoes(user.id), listBatches(db, user.id)]);
 
   return (
-    <>
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
       <header className="flex items-center gap-2">
         <Link href="/movimentacoes" aria-label="Voltar" className="-ml-2 flex h-11 w-11 items-center justify-center rounded-xl">
           <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -62,6 +62,6 @@ export default async function ImportarPage() {
           </ul>
         </section>
       )}
-    </>
+    </div>
   );
 }

@@ -19,7 +19,7 @@ export function AttachmentForm({ transactionId }: { transactionId: string }) {
           name="arquivo"
           accept="application/pdf,image/jpeg,image/png,image/webp,image/heic"
           className="sr-only"
-          disabled={pending}
+          disabled={pending} aria-busy={pending}
           onChange={() => ref.current?.requestSubmit()}
         />
       </label>

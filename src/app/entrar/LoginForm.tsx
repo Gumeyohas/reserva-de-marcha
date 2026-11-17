@@ -20,7 +20,7 @@ export function LoginForm() {
           {erro}
         </p>
       )}
-      <button disabled={pending} className="mt-2 h-12 rounded-xl bg-accent font-bold text-white disabled:opacity-60 dark:text-ink">
+      <button disabled={pending} aria-busy={pending} className="mt-2 h-12 rounded-xl bg-accent font-bold text-white disabled:opacity-60 dark:text-ink">
         {pending ? "Entrando…" : "Entrar"}
       </button>
     </form>

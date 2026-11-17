@@ -269,11 +269,11 @@ export function TransactionForm({ inicial, contas, categorias }: { inicial: Inic
       )}
 
       <div className="flex flex-col gap-2">
-        <button disabled={pending} className="h-12 rounded-xl bg-accent font-bold text-white disabled:opacity-60 dark:text-ink">
+        <button disabled={pending} aria-busy={pending} className="h-12 rounded-xl bg-accent font-bold text-white disabled:opacity-60 dark:text-ink">
           {pending ? "Salvando…" : inicial.id ? "Salvar alterações" : "Salvar lançamento"}
         </button>
         {!inicial.id && (
-          <button name="depois" value="anexar" disabled={pending} className="h-11 rounded-xl border border-line font-bold disabled:opacity-60">
+          <button name="depois" value="anexar" disabled={pending} aria-busy={pending} className="h-11 rounded-xl border border-line font-bold disabled:opacity-60">
             Salvar e anexar comprovante
           </button>
         )}

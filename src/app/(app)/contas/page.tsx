@@ -1,9 +1,19 @@
 import type { Metadata } from "next";
 import { db } from "@/db/client";
-import { ACCOUNT_GROUP_LABEL, ACCOUNT_TYPES, accountGroup, type AccountGroup } from "@/lib/accounts";
+import {
+  ACCOUNT_GROUP_LABEL,
+  ACCOUNT_TYPES,
+  accountGroup,
+  type AccountGroup,
+} from "@/lib/accounts";
 import { requireUser } from "@/lib/auth";
+import { todayISO } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
-import { currentBalance, listAccounts } from "@/server/accounts";
+import {
+  currentBalance,
+  getBalanceSummary,
+  listAccounts,
+} from "@/server/accounts";
 import { listInstitutions } from "@/server/institutions";
 import { arquivarConta } from "./actions";
 import { AccountForm, InstitutionForm } from "./AccountForm";
@@ -14,82 +24,194 @@ const ORDEM: AccountGroup[] = ["livre", "credito", "beneficio", "investimento"];
 
 export default async function ContasPage() {
   const user = await requireUser();
-  const [contas, instituicoes] = await Promise.all([
+  const [contas, instituicoes, resumo] = await Promise.all([
     listAccounts(db, user.id, { includeArchived: true }),
     listInstitutions(db, user.id),
+    getBalanceSummary(db, user.id),
   ]);
+  const beneficios = Object.values(resumo.beneficiosCents).reduce(
+    (s, v) => s + (v ?? 0),
+    0,
+  );
+  const SUB: Record<AccountGroup, string> = {
+    livre: "Entra no dinheiro livre do Início",
+    credito: "Compras entram na data da compra; pagar a fatura é transferência",
+    beneficio: "Separados do dinheiro livre",
+    investimento: "Fora do dinheiro livre",
+  };
   const ativas = contas.filter((c) => !c.archived);
   const arquivadas = contas.filter((c) => c.archived);
 
   return (
     <>
-      <h1 className="text-2xl font-extrabold tracking-tight">Contas</h1>
+      <h1 className="text-2xl font-extrabold tracking-tight lg:text-3xl">
+        Contas
+      </h1>
 
-      {ORDEM.map((g) => {
-        const lista = ativas.filter((c) => accountGroup(c.type) === g);
-        if (lista.length === 0) return null;
-        return (
-          <section key={g} aria-label={ACCOUNT_GROUP_LABEL[g]} className="overflow-hidden rounded-2xl border border-line bg-surface">
-            <h2 className="px-4 pb-1 pt-3 text-xs font-bold uppercase tracking-wide text-muted">{ACCOUNT_GROUP_LABEL[g]}</h2>
-            <ul>
-              {lista.map((c) => (
-                <li key={c.id} className="flex items-center gap-3 border-t border-line px-4 py-3 first:border-t-0">
-                  <div className="flex min-w-0 grow flex-col">
-                    <span className="truncate text-[15px] font-bold">{c.name}</span>
-                    <span className="text-xs text-muted">
-                      {c.institutionName} · {ACCOUNT_TYPES[c.type].short}
-                      {c.type === "cartao_credito" && c.closingDay && ` · fecha ${c.closingDay}, vence ${c.dueDay}`}
-                    </span>
+      {ativas.length > 0 && (
+        <section
+          aria-label="Totais"
+          className="card grid grid-cols-1 divide-y divide-line rounded-2xl sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+        >
+          <div className="flex flex-col px-5 py-3">
+            <span className="hint">Dinheiro livre</span>
+            <span className="text-xl font-extrabold">
+              {formatBRL(resumo.livreCents)}
+            </span>
+          </div>
+          <div className="flex flex-col px-5 py-3">
+            <span className="hint">Benefícios</span>
+            <span className="text-xl font-extrabold">
+              {formatBRL(beneficios)}
+            </span>
+          </div>
+          <div className="flex flex-col px-5 py-3">
+            <span className="hint">Cartões (a pagar)</span>
+            <span
+              className={`text-xl font-extrabold ${resumo.cartaoDevedorCents > 0 ? "text-warn-text" : ""}`}
+            >
+              {formatBRL(resumo.cartaoDevedorCents)}
+            </span>
+          </div>
+        </section>
+      )}
+
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="flex flex-col gap-4">
+          {ativas.length === 0 && (
+            <div className="card border-dashed p-5 text-sm">
+              <span className="block font-bold">Nenhuma conta ainda</span>
+              <span className="text-muted">
+                Comece pela conta onde cai o salário. Depois cartão, VR e VT.
+              </span>
+            </div>
+          )}
+          {ORDEM.map((g) => {
+            const lista = ativas.filter((c) => accountGroup(c.type) === g);
+            if (lista.length === 0) return null;
+            const total = lista.reduce((s, c) => s + currentBalance(c), 0);
+            return (
+              <section
+                key={g}
+                aria-label={ACCOUNT_GROUP_LABEL[g]}
+                className="card overflow-hidden"
+              >
+                <div className="flex items-end justify-between gap-3 px-4 pb-2 pt-4">
+                  <div>
+                    <h2 className="font-extrabold">{ACCOUNT_GROUP_LABEL[g]}</h2>
+                    <span className="hint">{SUB[g]}</span>
                   </div>
-                  <span className="text-[15px] font-bold">{formatBRL(currentBalance(c))}</span>
-                  <form action={arquivarConta}>
-                    <input type="hidden" name="id" value={c.id} />
-                    <input type="hidden" name="archived" value="true" />
-                    <button aria-label={`Arquivar ${c.name}`} className="flex h-11 w-11 items-center justify-center rounded-xl text-muted hover:bg-surface-2">
-                      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="5" rx="1" /><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4" /></svg>
-                    </button>
-                  </form>
+                  <strong className="whitespace-nowrap">
+                    {formatBRL(total)}
+                  </strong>
+                </div>
+                <ul>
+                  {lista.map((c) => (
+                    <li
+                      key={c.id}
+                      className="flex items-center gap-3 border-t border-line px-4 py-3"
+                    >
+                      <div className="flex min-w-0 grow flex-col">
+                        <span className="truncate text-[15px] font-bold">
+                          {c.name}
+                        </span>
+                        <span className="text-xs text-muted">
+                          {c.institutionName} — {ACCOUNT_TYPES[c.type].label}
+                          {c.type === "cartao_credito" &&
+                            c.closingDay &&
+                            `, fecha dia ${c.closingDay} e vence dia ${c.dueDay}`}
+                        </span>
+                      </div>
+                      <span
+                        className={`whitespace-nowrap text-[15px] font-extrabold ${currentBalance(c) < 0 ? "text-warn-text" : ""}`}
+                      >
+                        {formatBRL(currentBalance(c))}
+                      </span>
+                      <form action={arquivarConta}>
+                        <input type="hidden" name="id" value={c.id} />
+                        <input type="hidden" name="archived" value="true" />
+                        <button
+                          aria-label={`Arquivar ${c.name}`}
+                          title="Arquivar"
+                          className="btn btn-ghost btn-icon"
+                        >
+                          <svg
+                            aria-hidden="true"
+                            width="18"
+                            height="18"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <rect x="3" y="4" width="18" height="5" rx="1" />
+                            <path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4" />
+                          </svg>
+                        </button>
+                      </form>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+
+          <details className="card p-4">
+            <summary className="cursor-pointer font-bold">
+              Instituições ({instituicoes.length})
+            </summary>
+            <ul className="mb-3 mt-3 flex flex-wrap gap-2">
+              {instituicoes.map((i) => (
+                <li
+                  key={i.id}
+                  className="rounded-full bg-surface-2 px-3 py-1 text-sm font-semibold"
+                >
+                  {i.name}
                 </li>
               ))}
             </ul>
-          </section>
-        );
-      })}
+            <InstitutionForm />
+          </details>
 
-      <section aria-label="Nova conta" className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
-        <h2 className="text-base font-bold">Nova conta</h2>
-        <AccountForm institutions={instituicoes.map((i) => ({ id: i.id, name: i.name }))} />
-      </section>
+          {arquivadas.length > 0 && (
+            <details className="card p-4">
+              <summary className="cursor-pointer font-bold">
+                Arquivadas ({arquivadas.length})
+              </summary>
+              <ul className="mt-2">
+                {arquivadas.map((c) => (
+                  <li
+                    key={c.id}
+                    className="flex items-center justify-between py-2 text-sm"
+                  >
+                    <span className="text-muted">{c.name}</span>
+                    <form action={arquivarConta}>
+                      <input type="hidden" name="id" value={c.id} />
+                      <input type="hidden" name="archived" value="false" />
+                      <button className="btn btn-ghost text-accent">
+                        Reativar
+                      </button>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
 
-      <details className="rounded-2xl border border-line bg-surface p-4">
-        <summary className="cursor-pointer text-base font-bold">Instituições ({instituicoes.length})</summary>
-        <ul className="mb-3 mt-2 flex flex-wrap gap-2">
-          {instituicoes.map((i) => (
-            <li key={i.id} className="rounded-full bg-surface-2 px-3 py-1 text-sm font-semibold">
-              {i.name}
-            </li>
-          ))}
-        </ul>
-        <InstitutionForm />
-      </details>
-
-      {arquivadas.length > 0 && (
-        <details className="rounded-2xl border border-line bg-surface p-4">
-          <summary className="cursor-pointer text-base font-bold">Arquivadas ({arquivadas.length})</summary>
-          <ul className="mt-2">
-            {arquivadas.map((c) => (
-              <li key={c.id} className="flex items-center justify-between py-2 text-sm">
-                <span className="text-muted">{c.name}</span>
-                <form action={arquivarConta}>
-                  <input type="hidden" name="id" value={c.id} />
-                  <input type="hidden" name="archived" value="false" />
-                  <button className="min-h-11 px-2 font-bold text-accent">Reativar</button>
-                </form>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+        <section
+          aria-label="Nova conta"
+          className="card flex flex-col gap-4 p-5 lg:sticky lg:top-8"
+        >
+          <h2 className="text-[17px] font-extrabold">Nova conta</h2>
+          <AccountForm
+            institutions={instituicoes.map((i) => ({ id: i.id, name: i.name }))}
+            hoje={todayISO()}
+          />
+        </section>
+      </div>
     </>
   );
 }

@@ -40,7 +40,7 @@ try {
   // Contas: cartão Nubank, VR Pluxee, Bradesco
   async function conta(nome, instituicao, tipo, extra = {}) {
     await ir("/contas");
-    await page.fill("input[name=name]", nome);
+    await page.fill("section[aria-label='Nova conta'] input[name=name]", nome);
     await page.selectOption("select[name=institutionId]", { label: instituicao });
     await page.selectOption("select[name=type]", tipo);
     for (const [k, v] of Object.entries(extra)) await page.fill(`input[name=${k}]`, v);

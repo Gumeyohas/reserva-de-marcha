@@ -179,6 +179,8 @@ export const transactions = pgTable(
     /** Impressão digital do lançamento importado (evita importar o mesmo lançamento duas vezes). */
     importHash: text("import_hash"),
     importBatchId: uuid("import_batch_id"),
+    /** Crédito de reembolso: aponta a despesa que ele compensa (não conta como receita). */
+    reimbursesId: uuid("reimburses_id").references((): AnyPgColumn => transactions.id, { onDelete: "set null" }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     ...timestamps,
   },
@@ -189,6 +191,8 @@ export const transactions = pgTable(
     index("transactions_category_idx").on(t.categoryId),
     uniqueIndex("transactions_import_hash").on(t.userId, t.importHash).where(sql`${t.importHash} is not null`),
     index("transactions_import_batch_idx").on(t.importBatchId),
+    index("transactions_reimburses_idx").on(t.reimbursesId),
+    check("transactions_reimburses_shape", sql`${t.reimbursesId} is null or ${t.kind} = 'receita'`),
     check("transactions_amount_positive", sql`${t.amountCents} > 0`),
     check(
       "transactions_transfer_shape",
@@ -273,6 +277,10 @@ export const userSettings = pgTable("user_settings", {
   userId: uuid("user_id").primaryKey(),
   /** Renda líquida mensal (salário que cai na conta). Base do "% da renda comprometida". */
   netIncomeCents: bigint("net_income_cents", { mode: "number" }),
+  /** Limite mensal do auxílio-saúde (reembolso de despesas médicas). */
+  healthAllowanceCents: bigint("health_allowance_cents", { mode: "number" }),
+  /** Meta mensal de poupança. */
+  savingsGoalCents: bigint("savings_goal_cents", { mode: "number" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -297,6 +305,61 @@ export const importBatches = pgTable(
   },
   (t) => [index("import_batches_user_idx").on(t.userId, t.createdAt), index("import_batches_account_idx").on(t.accountId)],
 );
+
+
+// ---------------------------------------------------------------- Módulo 5: benefícios e reembolsos
+
+/** a_enviar: falta mandar ao RH · enviado: aguardando · recebido: caiu na conta · negado: RH recusou. */
+export const reimbursementStatus = pgEnum("reimbursement_status", ["a_enviar", "enviado", "recebido", "negado"]);
+
+/** Pedido de reembolso do auxílio-saúde para uma despesa médica já lançada. */
+export const reimbursements = pgTable(
+  "reimbursements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull(),
+    expenseId: uuid("expense_id")
+      .notNull()
+      .references(() => transactions.id, { onDelete: "cascade" }),
+    eligibleCents: bigint("eligible_cents", { mode: "number" }).notNull(),
+    status: reimbursementStatus("status").notNull().default("a_enviar"),
+    sentDate: date("sent_date", { mode: "string" }),
+    expectedDate: date("expected_date", { mode: "string" }),
+    receivedCents: bigint("received_cents", { mode: "number" }),
+    receivedDate: date("received_date", { mode: "string" }),
+    /** Lançamento do crédito na conta (receita marcada como reembolso). */
+    creditId: uuid("credit_id").references(() => transactions.id, { onDelete: "set null" }),
+    notes: text("notes"),
+    ...timestamps,
+  },
+  (t) => [
+    unique("reimbursements_expense").on(t.expenseId),
+    index("reimbursements_user_idx").on(t.userId, t.status),
+    check("reimbursements_eligible", sql`${t.eligibleCents} > 0`),
+    check("reimbursements_received", sql`${t.receivedCents} is null or ${t.receivedCents} >= 0`),
+  ],
+);
+
+// ---------------------------------------------------------------- Módulo 6: orçamento
+
+/** Limite mensal por categoria principal (vale para todos os meses). */
+export const budgets = pgTable(
+  "budgets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull(),
+    categoryId: uuid("category_id")
+      .notNull()
+      .references(() => categories.id, { onDelete: "cascade" }),
+    limitCents: bigint("limit_cents", { mode: "number" }).notNull(),
+    ...timestamps,
+  },
+  (t) => [unique("budgets_user_category").on(t.userId, t.categoryId), check("budgets_limit", sql`${t.limitCents} > 0`)],
+);
+
+export type Reimbursement = typeof reimbursements.$inferSelect;
+export type ReimbursementStatus = (typeof reimbursementStatus.enumValues)[number];
+export type Budget = typeof budgets.$inferSelect;
 
 export type Institution = typeof institutions.$inferSelect;
 export type Account = typeof accounts.$inferSelect;

@@ -21,7 +21,7 @@ export function NameForm({ name }: { name: string | null }) {
           placeholder="Seu nome"
           className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-[15px]"
         />
-        <button disabled={pending} className="h-11 shrink-0 rounded-xl bg-accent px-4 text-sm font-bold text-white disabled:opacity-60 dark:text-ink">
+        <button disabled={pending} aria-busy={pending} className="h-11 shrink-0 rounded-xl bg-accent px-4 text-sm font-bold text-white disabled:opacity-60 dark:text-ink">
           Salvar
         </button>
       </div>

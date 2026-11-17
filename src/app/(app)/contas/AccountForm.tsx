@@ -4,21 +4,23 @@ import { useActionState, useState } from "react";
 import { ACCOUNT_TYPES } from "@/lib/accounts";
 import { criarConta, criarInstituicao, type FormState } from "./actions";
 
-const input = "h-11 w-full rounded-xl border border-line bg-surface px-3 text-[15px]";
+const input = "input";
 const label = "flex flex-col gap-1 text-[13px] font-semibold";
 
 function Feedback({ state }: { state: FormState }) {
   if (!state) return null;
   return (
-    <p role="status" className={`rounded-xl px-3 py-2 text-sm font-semibold ${state.ok ? "bg-accent-soft text-accent-strong" : "bg-warn-soft text-warn-text"}`}>
+    <p role="status" className={`pop rounded-xl px-3 py-2 text-sm font-semibold ${state.ok ? "bg-accent-soft text-accent-strong" : "bg-warn-soft text-warn-text"}`}>
       {state.message}
     </p>
   );
 }
 
-export function AccountForm({ institutions }: { institutions: { id: string; name: string }[] }) {
+export function AccountForm({ institutions, hoje }: { institutions: { id: string; name: string }[]; hoje: string }) {
   const [state, action, pending] = useActionState(criarConta, null);
   const [tipo, setTipo] = useState("corrente");
+  const [outraData, setOutraData] = useState(false);
+  const hojeCurto = `${hoje.slice(8, 10)}/${hoje.slice(5, 7)}`;
   const cartao = tipo === "cartao_credito";
   return (
     <form action={action} className="flex flex-col gap-3">
@@ -48,16 +50,6 @@ export function AccountForm({ institutions }: { institutions: { id: string; name
           </select>
         </label>
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        <label className={label}>
-          {cartao ? "Saldo devedor inicial" : "Saldo inicial"}
-          <input name="openingBalance" inputMode="decimal" placeholder="0,00" className={input} />
-        </label>
-        <label className={label}>
-          Data do saldo
-          <input name="openingDate" type="date" className={input} />
-        </label>
-      </div>
       {cartao && (
         <div className="grid grid-cols-3 gap-2">
           <label className={label}>
@@ -66,17 +58,40 @@ export function AccountForm({ institutions }: { institutions: { id: string; name
           </label>
           <label className={label}>
             Fecha dia
-            <input name="closingDay" inputMode="numeric" required className={input} />
+            <input name="closingDay" inputMode="numeric" required placeholder="29" className={input} />
           </label>
           <label className={label}>
             Vence dia
-            <input name="dueDay" inputMode="numeric" required className={input} />
+            <input name="dueDay" inputMode="numeric" required placeholder="5" className={input} />
           </label>
         </div>
       )}
-      {cartao && <p className="text-xs text-muted">Informe a dívida do cartão como valor negativo (ex.: -1.120,40).</p>}
+      <div className="flex flex-col gap-2 rounded-2xl border border-line bg-ground/60 p-3">
+        <label className={label}>
+          {cartao ? "Quanto você deve hoje no cartão" : `Saldo de hoje (${hojeCurto})`}
+          <input name="openingBalance" inputMode="decimal" placeholder={cartao ? "-0,00" : "0,00"} className={input} />
+        </label>
+        <p className="hint">
+          {cartao
+            ? "Use valor negativo (ex.: -1.120,40). Vai importar a fatura? Deixe 0: as compras dela formam a dívida."
+            : "O valor que aparece hoje no app do banco. Vai importar o extrato? Pode deixar 0: o app ajusta pelo saldo do extrato."}
+        </p>
+        {outraData ? (
+          <label className={label}>
+            Esse saldo era de qual dia?
+            <input name="openingDate" type="date" defaultValue={hoje} max={hoje} className={input} />
+          </label>
+        ) : (
+          <>
+            <input type="hidden" name="openingDate" value={hoje} />
+            <button type="button" onClick={() => setOutraData(true)} className="w-fit text-[13px] font-bold text-accent">
+              Saldo de outro dia?
+            </button>
+          </>
+        )}
+      </div>
       <Feedback state={state} />
-      <button disabled={pending} className="h-11 rounded-xl bg-accent font-bold text-white disabled:opacity-60 dark:text-ink">
+      <button disabled={pending} aria-busy={pending} className="btn btn-primary">
         {pending ? "Salvando…" : "Adicionar conta"}
       </button>
     </form>
@@ -103,7 +118,7 @@ export function InstitutionForm() {
         </select>
       </div>
       <Feedback state={state} />
-      <button disabled={pending} className="h-11 rounded-xl border border-line bg-surface font-bold disabled:opacity-60">
+      <button disabled={pending} aria-busy={pending} className="btn">
         Adicionar instituição
       </button>
     </form>

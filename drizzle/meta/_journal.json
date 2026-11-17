@@ -43,6 +43,13 @@
       "when": 1794865811567,
       "tag": "0005_importacao",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794885218367,
+      "tag": "0006_beneficios_orcamento",
+      "breakpoints": true
     }
   ]
 }

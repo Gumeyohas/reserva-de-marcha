@@ -2,6 +2,39 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.7.0] — 2026-11-17
+
+### Novo
+- **Módulo 5 — Benefícios e reembolsos** (tela Benefícios):
+  - Auxílio-saúde com limite mensal ajustável (padrão R$ 2.000), usado, disponível e a receber.
+  - Pedido de reembolso a partir de uma despesa de saúde: valor elegível, envio ao RH, previsão
+    (enviado até o dia 20 → 1º dia útil do mês seguinte; depois → do outro mês), recebimento e "RH negou".
+  - O crédito do reembolso entra no saldo mas **não é receita**: abate a despesa original no mês dela.
+    Se a receita já veio no extrato importado, ela é aproveitada em vez de duplicar.
+  - VR: saldo, gasto e recarga do mês, valor por dia até a próxima recarga. VT: créditos, uso e
+    transporte pago com dinheiro próprio.
+- **Módulo 6 — Orçamento** (tela Orçamento):
+  - Limite mensal por categoria, usado (já sem reembolsos), disponível, percentual e projeção no ritmo atual.
+  - Aviso a partir de 80% do limite, também no Início.
+  - Saldo projetado para o fim do mês: dinheiro livre − despesas previstas + entradas previstas − faturas
+    que vencem no mês.
+  - Poupança possível: o menor entre a meta (padrão R$ 760, ajustável em Ajustes) e o saldo projetado —
+    nunca sugere guardar dinheiro já comprometido.
+
+### Mudou
+- Layout para computador: menu lateral fixo, telas em colunas (Início, Movimentações em tabela com painel
+  de categorias, Contas com formulário ao lado, Cartões, Categorias, Ajustes). No celular, barra de baixo
+  com Início, Movimentos, Orçamento, Benefícios e Mais.
+- Filtros de Movimentações quebram linha: nada de arrastar para o lado.
+- Contas: "Data do saldo" virou "Saldo de hoje", com explicação; a data só aparece em "Saldo de outro dia?".
+- Botões sobem no hover, afundam ao apertar e mostram um giro enquanto salvam; avisos de sucesso no canto.
+- Carregamento: barra fina no topo no instante do clique e esqueleto no formato da tela.
+- Funções da Vercel fixadas em São Paulo (gru1), perto do banco.
+
+### Banco
+- Migração 0006: tabelas `reimbursements` e `budgets` (com RLS), coluna `transactions.reimburses_id`,
+  `user_settings.health_allowance_cents` e `savings_goal_cents`.
+
 ## [0.6.1] — 2026-11-16
 
 ### Corrigido
