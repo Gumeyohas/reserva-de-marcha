@@ -1,0 +1,176 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { seedUser } from "@/db/seed";
+import { previsaoReembolso, prazoRH, proximaRecarga } from "@/lib/benefits";
+import { percentual, poupancaPossivel, projecao, situacao } from "@/lib/budget";
+import { accountInput, transactionInput } from "@/lib/validation";
+import { createAccount, listAccounts } from "@/server/accounts";
+import {
+  benefitOverview,
+  createReimbursement,
+  deleteReimbursement,
+  healthExpensesWithoutRequest,
+  listReimbursements,
+  markReceived,
+  markSent,
+  undoReceived,
+} from "@/server/benefits";
+import { budgetOverview, setBudget } from "@/server/budget";
+import { listCategoryTree } from "@/server/categories";
+import { DomainError } from "@/server/errors";
+import { listInstitutions } from "@/server/institutions";
+import { getSettings, setSettings } from "@/server/settings";
+import { createTransaction, deleteTransaction, listTransactions, monthSummary } from "@/server/transactions";
+import { createTestDb, USER_A, USER_B } from "./helpers/db";
+
+describe("regras de reembolso e orçamento", () => {
+  it("enviado até o dia 20 cai no próximo salário; depois, no seguinte", () => {
+    expect(previsaoReembolso("2026-11-20")).toBe("2026-12-01");
+    expect(previsaoReembolso("2026-11-21")).toBe("2027-01-04"); // 1º/1 feriado, 2 e 3 fim de semana
+    expect(previsaoReembolso("2026-12-10")).toBe("2027-01-04");
+    expect(prazoRH("2026-11-16")).toBe("2026-11-20");
+    expect(prazoRH("2026-11-25")).toBe("2026-12-20");
+  });
+  it("próxima recarga do VR", () => {
+    expect(proximaRecarga("2026-11-16", 20)).toBe("2026-11-20");
+    expect(proximaRecarga("2026-11-20", 20)).toBe("2026-12-20");
+    expect(proximaRecarga("2026-12-25", 20)).toBe("2027-01-20");
+  });
+  it("situação, percentual, projeção e poupança", () => {
+    expect(situacao(79, 100)).toBe("ok");
+    expect(situacao(80, 100)).toBe("perto");
+    expect(situacao(101, 100)).toBe("passou");
+    expect(situacao(50, null)).toBe("sem-limite");
+    expect(percentual(150, 200)).toBe(75);
+    expect(projecao(30000, "2026-11", "2026-11-10")).toBe(90000);
+    expect(projecao(30000, "2026-10", "2026-11-10")).toBe(30000);
+    expect(poupancaPossivel(76000, 50000)).toBe(50000);
+    expect(poupancaPossivel(76000, -100)).toBe(0);
+    expect(poupancaPossivel(76000, 900000)).toBe(76000);
+  });
+});
+
+describe("benefícios, reembolsos e orçamento no banco", () => {
+  let ctx: Awaited<ReturnType<typeof createTestDb>>;
+  let corrente = "";
+  let vr = "";
+  let consultas = "";
+  let mercado = "";
+  let consulta = "";
+  const hoje = "2026-11-16";
+
+  beforeAll(async () => {
+    ctx = await createTestDb();
+    await seedUser(ctx.db, USER_A);
+    await seedUser(ctx.db, USER_B);
+    const inst = (await listInstitutions(ctx.db, USER_A))[0]!.id;
+    corrente = (await createAccount(ctx.db, USER_A, accountInput.parse({ name: "Bradesco", institutionId: inst, type: "salario", openingBalance: "3.000,00" }))).id;
+    vr = (await createAccount(ctx.db, USER_A, accountInput.parse({ name: "VR", institutionId: inst, type: "vale_refeicao", openingBalance: "500,00" }))).id;
+    const arvore = await listCategoryTree(ctx.db, USER_A);
+    consultas = arvore.find((c) => c.name === "Saúde")!.children.find((c) => c.name === "Consultas")!.id;
+    mercado = arvore.find((c) => c.name === "Supermercado")!.id;
+    consulta = (
+      await createTransaction(ctx.db, USER_A, transactionInput.parse({ kind: "despesa", accountId: corrente, amount: "450,00", description: "Consulta dermatologista", date: "2026-11-05", categoryId: consultas }))
+    ).id;
+  });
+  afterAll(() => ctx.close());
+
+  it("despesa de saúde sem pedido aparece na lista", async () => {
+    const l = await healthExpensesWithoutRequest(ctx.db, USER_A, hoje);
+    expect(l.map((x) => x.id)).toEqual([consulta]);
+  });
+
+  it("pedido: a enviar → enviado com previsão; valor elegível não passa do pago", async () => {
+    await expect(createReimbursement(ctx.db, USER_A, { expenseId: consulta, eligibleCents: 50000, sentDate: null })).rejects.toThrow(DomainError);
+    const r = await createReimbursement(ctx.db, USER_A, { expenseId: consulta, eligibleCents: 40000, sentDate: null });
+    expect(r.status).toBe("a_enviar");
+    await expect(createReimbursement(ctx.db, USER_A, { expenseId: consulta, eligibleCents: null, sentDate: null })).rejects.toThrow("já tem");
+    await markSent(ctx.db, USER_A, r.id, "2026-11-18");
+    const [p] = await listReimbursements(ctx.db, USER_A);
+    expect(p).toMatchObject({ status: "enviado", expectedDate: "2026-12-01" });
+    expect(await healthExpensesWithoutRequest(ctx.db, USER_A, hoje)).toHaveLength(0);
+    const ov = await benefitOverview(ctx.db, USER_A, hoje);
+    expect(ov.saude).toMatchObject({ limiteCents: 200000, usadoCents: 40000, disponivelCents: 160000, aReceberCents: 40000, proximaPrevisao: "2026-12-01" });
+  });
+
+  it("outro usuário não vê nem mexe", async () => {
+    expect(await listReimbursements(ctx.db, USER_B)).toHaveLength(0);
+    await expect(createReimbursement(ctx.db, USER_B, { expenseId: consulta, eligibleCents: null, sentDate: null })).rejects.toThrow(DomainError);
+  });
+
+  it("recebido: entra no saldo, não vira receita e abate a despesa do mês da consulta", async () => {
+    const [p] = await listReimbursements(ctx.db, USER_A);
+    const antes = await monthSummary(ctx.db, USER_A, "2026-11");
+    expect(antes.despesasCents).toBe(45000);
+    await markReceived(ctx.db, USER_A, p!.id, { amountCents: 40000, date: "2026-12-01", accountId: corrente });
+    const saldo = (await listAccounts(ctx.db, USER_A)).find((a) => a.id === corrente)!.balanceCents;
+    expect(saldo).toBe(300000 - 45000 + 40000);
+    const nov = await monthSummary(ctx.db, USER_A, "2026-11");
+    expect(nov.despesasCents).toBe(5000);
+    expect(nov.reembolsadoCents).toBe(40000);
+    expect(nov.porCategoria.find((c) => c.nome === "Saúde")?.totalCents).toBe(5000);
+    const dez = await monthSummary(ctx.db, USER_A, "2026-12");
+    expect(dez.receitasCents).toBe(0);
+    const credito = (await listTransactions(ctx.db, USER_A, { mes: "2026-12" }))[0]!;
+    expect(credito.reimbursesId).toBe(consulta);
+  });
+
+  it("desfazer o recebimento volta a enviado e tira o crédito", async () => {
+    const [p] = await listReimbursements(ctx.db, USER_A);
+    await undoReceived(ctx.db, USER_A, p!.id);
+    expect((await listReimbursements(ctx.db, USER_A))[0]!.status).toBe("enviado");
+    expect(await listTransactions(ctx.db, USER_A, { mes: "2026-12" })).toHaveLength(0);
+    expect((await monthSummary(ctx.db, USER_A, "2026-11")).despesasCents).toBe(45000);
+  });
+
+  it("receita já importada do extrato vira o crédito do reembolso, sem duplicar", async () => {
+    const importada = await createTransaction(ctx.db, USER_A, transactionInput.parse({ kind: "receita", accountId: corrente, amount: "400,00", description: "TED RH", date: "2026-12-02" }));
+    const [p] = await listReimbursements(ctx.db, USER_A);
+    const r = await markReceived(ctx.db, USER_A, p!.id, { amountCents: 40000, date: "2026-12-01", accountId: corrente });
+    expect(r).toMatchObject({ creditId: importada.id, reaproveitou: true });
+    expect(await listTransactions(ctx.db, USER_A, { mes: "2026-12" })).toHaveLength(1);
+    expect((await monthSummary(ctx.db, USER_A, "2026-12")).receitasCents).toBe(0);
+    // apagar o crédito devolve o pedido para enviado
+    await deleteTransaction(ctx.db, USER_A, importada.id);
+    expect((await listReimbursements(ctx.db, USER_A))[0]).toMatchObject({ status: "enviado", receivedCents: null });
+  });
+
+  it("excluir o pedido", async () => {
+    const [p] = await listReimbursements(ctx.db, USER_A);
+    await deleteReimbursement(ctx.db, USER_A, p!.id);
+    expect(await listReimbursements(ctx.db, USER_A)).toHaveLength(0);
+  });
+
+  it("VR: gasto e recarga do mês", async () => {
+    await createTransaction(ctx.db, USER_A, transactionInput.parse({ kind: "despesa", accountId: vr, amount: "42,00", description: "Restaurante", date: "2026-11-10" }));
+    await createTransaction(ctx.db, USER_A, transactionInput.parse({ kind: "receita", accountId: vr, amount: "2.152,00", description: "Recarga", date: "2026-11-03" }));
+    const ov = await benefitOverview(ctx.db, USER_A, hoje);
+    expect(ov.vr[0]).toMatchObject({ usadoCents: 4200, entrouCents: 215200 });
+    expect(ov.recargaVR).toBe("2026-11-20");
+  });
+
+  it("orçamento: limite, usado, alerta e saldo projetado", async () => {
+    await setBudget(ctx.db, USER_A, mercado, 50000);
+    await createTransaction(ctx.db, USER_A, transactionInput.parse({ kind: "despesa", accountId: corrente, amount: "420,00", description: "Mercado", date: "2026-11-12", categoryId: mercado }));
+    await createTransaction(ctx.db, USER_A, transactionInput.parse({ kind: "despesa", accountId: corrente, amount: "100,00", description: "Conta de luz", date: "2026-11-25", status: "pendente" }));
+    const o = await budgetOverview(ctx.db, USER_A, "2026-11", hoje);
+    const l = o.linhas.find((x) => x.categoryId === mercado)!;
+    expect(l).toMatchObject({ limiteCents: 50000, usadoCents: 42000, disponivelCents: 8000, percentual: 84, situacao: "perto" });
+    expect(o.linhas[0]!.categoryId).toBe(mercado); // com limite primeiro
+    expect(o.alertas.map((a) => a.categoryId)).toEqual([mercado]);
+    expect(o.planejadoCents).toBe(50000);
+    // livre hoje = 3.000 − 450 − 420 (a pendente não mexe no saldo)
+    expect(o.futuro).toMatchObject({ livreHojeCents: 213000, despesasPendentesCents: 10000, saldoProjetadoCents: 203000, poupancaPossivelCents: 76000 });
+    await expect(setBudget(ctx.db, USER_A, consultas, 100)).rejects.toThrow("principal");
+    await setBudget(ctx.db, USER_A, mercado, null);
+    expect((await budgetOverview(ctx.db, USER_A, "2026-11", hoje)).planejadoCents).toBe(0);
+  });
+
+  it("configurações: padrão da especificação e ajuste", async () => {
+    expect(await getSettings(ctx.db, USER_B)).toMatchObject({ healthAllowanceCents: 200000, savingsGoalCents: 76000 });
+    await setSettings(ctx.db, USER_B, { savingsGoalCents: 50000 });
+    // getSettings usa cache por requisição só dentro do React; aqui lê de novo
+    const { userSettings } = await import("@/db/schema");
+    const rows = await ctx.db.select().from(userSettings);
+    expect(rows.find((r) => r.userId === USER_B)?.savingsGoalCents).toBe(50000);
+  });
+});

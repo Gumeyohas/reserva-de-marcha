@@ -133,7 +133,7 @@ export function InstallmentForm({ cardId, closingDay, faturaAtual, hoje, categor
           {state.message}
         </p>
       )}
-      <button disabled={pending} className="h-12 rounded-xl bg-accent font-bold text-white disabled:opacity-60 dark:text-ink">
+      <button disabled={pending} aria-busy={pending} className="h-12 rounded-xl bg-accent font-bold text-white disabled:opacity-60 dark:text-ink">
         {pending ? "Salvando…" : "Salvar compra parcelada"}
       </button>
       <p className="text-xs text-muted">A compra entra como uma despesa na data em que foi feita; as parcelas aparecem em cada fatura e em “renda comprometida”.</p>

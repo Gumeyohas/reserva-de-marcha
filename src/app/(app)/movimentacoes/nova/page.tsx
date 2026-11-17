@@ -31,7 +31,7 @@ export default async function NovaPage({ searchParams }: { searchParams: Promise
     (para ? contas.find((c) => c.id !== para && ["corrente", "salario", "poupanca"].includes(c.type))?.id : undefined) ??
     contas[0]!.id;
   return (
-    <>
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
       <header className="flex items-center gap-2">
         <Link href="/movimentacoes" aria-label="Voltar" className="-ml-2 flex h-11 w-11 items-center justify-center rounded-xl">
           <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -58,6 +58,6 @@ export default async function NovaPage({ searchParams }: { searchParams: Promise
           notes: "",
         }}
       />
-    </>
+    </div>
   );
 }

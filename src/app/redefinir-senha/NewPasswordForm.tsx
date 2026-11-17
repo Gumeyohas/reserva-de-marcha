@@ -23,7 +23,7 @@ export function NewPasswordForm() {
           {erro}
         </p>
       )}
-      <button disabled={pending} className="h-12 rounded-xl bg-accent font-bold text-white disabled:opacity-60 dark:text-ink">
+      <button disabled={pending} aria-busy={pending} className="h-12 rounded-xl bg-accent font-bold text-white disabled:opacity-60 dark:text-ink">
         {pending ? "Salvando…" : "Salvar nova senha"}
       </button>
     </form>

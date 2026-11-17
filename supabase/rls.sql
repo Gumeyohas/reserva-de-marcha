@@ -6,7 +6,7 @@
 do $$
 declare t text;
 begin
-  foreach t in array array['institutions', 'accounts', 'categories', 'audit_log', 'transactions', 'merchant_rules', 'attachments', 'installment_plans', 'user_settings', 'import_batches'] loop
+  foreach t in array array['institutions', 'accounts', 'categories', 'audit_log', 'transactions', 'merchant_rules', 'attachments', 'installment_plans', 'user_settings', 'import_batches', 'reimbursements', 'budgets'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('alter table public.%I force row level security', t);
     execute format('drop policy if exists dono_%1$s on public.%1$I', t);

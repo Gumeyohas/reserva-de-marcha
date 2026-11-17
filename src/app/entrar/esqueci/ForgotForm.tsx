@@ -17,7 +17,7 @@ export function ForgotForm() {
           {msg}
         </p>
       )}
-      <button disabled={pending} className="h-12 rounded-xl bg-accent font-bold text-white disabled:opacity-60 dark:text-ink">
+      <button disabled={pending} aria-busy={pending} className="h-12 rounded-xl bg-accent font-bold text-white disabled:opacity-60 dark:text-ink">
         {pending ? "Enviando…" : enviado ? "Enviar de novo" : "Enviar link"}
       </button>
     </form>

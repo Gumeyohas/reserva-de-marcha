@@ -48,7 +48,7 @@ export function NewCategoryForm({ parents }: { parents: { id: string; name: stri
         Essencial (entra no cálculo da reserva de emergência)
       </label>
       <Feedback state={state} />
-      <button disabled={pending} className="h-11 rounded-xl bg-accent font-bold text-white disabled:opacity-60 dark:text-ink">
+      <button disabled={pending} aria-busy={pending} className="h-11 rounded-xl bg-accent font-bold text-white disabled:opacity-60 dark:text-ink">
         Adicionar categoria
       </button>
     </form>
@@ -65,7 +65,7 @@ export function RenameForm({ id, name }: { id: string; name: string }) {
           Novo nome
         </label>
         <input id={`ren-${id}`} name="name" defaultValue={name} required maxLength={60} className={input} />
-        <button disabled={pending} className="h-11 shrink-0 rounded-xl border border-line px-3 text-sm font-bold">
+        <button disabled={pending} aria-busy={pending} className="h-11 shrink-0 rounded-xl border border-line px-3 text-sm font-bold">
           Salvar
         </button>
       </div>

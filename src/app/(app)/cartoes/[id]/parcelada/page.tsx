@@ -21,7 +21,7 @@ export default async function ParceladaPage({ params }: { params: Promise<{ id: 
   const hoje = todayISO();
 
   return (
-    <>
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
       <header className="flex items-center gap-2">
         <Link href={`/cartoes/${id}`} aria-label="Voltar para a fatura" className="-ml-2 flex h-11 w-11 items-center justify-center rounded-xl">
           <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -34,6 +34,6 @@ export default async function ParceladaPage({ params }: { params: Promise<{ id: 
         </div>
       </header>
       <InstallmentForm cardId={id} closingDay={card.closingDay} faturaAtual={faturaAberta(card, hoje)} hoje={hoje} categorias={categorias} />
-    </>
+    </div>
   );
 }
