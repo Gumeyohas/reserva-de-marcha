@@ -36,6 +36,8 @@ export const accountType = pgEnum("account_type", [
   "vale_transporte",
   "auxilio_saude",
   "investimento",
+  /** Conta de outra pessoa (ex.: do pai) que o usuário usa: saldo não é dele e gastos ficam fora do orçamento. */
+  "terceiros",
 ]);
 
 export const categoryKind = pgEnum("category_kind", ["despesa", "receita", "investimento"]);

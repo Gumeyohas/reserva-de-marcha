@@ -262,7 +262,10 @@ export default async function InicioPage({ searchParams }: { searchParams: Promi
               Nenhuma despesa registrada neste mês. <span className="font-bold text-accent">Registrar a primeira</span>
             </Link>
           )}
-          <p className="hint">Pagar a fatura é transferência entre suas contas: não entra em despesas. Reembolsos abatem a despesa original.</p>
+          <p className="hint">
+            Pagar a fatura é transferência entre suas contas: não entra em despesas. Reembolsos abatem a despesa original.
+            {mes.pagoPorTerceirosCents > 0 && ` Gastos em contas de outras pessoas ficam fora: ${formatBRL(mes.pagoPorTerceirosCents)} neste mês.`}
+          </p>
         </section>
 
         <section aria-label="Últimos lançamentos" className="rise card flex flex-col overflow-hidden [animation-delay:200ms]">

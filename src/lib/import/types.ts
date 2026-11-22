@@ -23,6 +23,8 @@ export interface LinhaImportada {
   kind: "despesa" | "receita" | "transferencia";
   tipo: TipoLinha;
   parcela?: { atual: number; total: number; descricaoBase: string };
+  /** Data que aparece na fatura (para achar a fatura de uma parcela antiga, cuja data da compra não vem). */
+  dataNaFatura?: string;
   /** Identificador do banco (OFX FITID), quando existe. */
   externalId?: string;
   /** Vem marcada para importar? Linhas que podem duplicar ou exigem decisão vêm desmarcadas. */

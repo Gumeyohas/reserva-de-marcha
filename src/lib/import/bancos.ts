@@ -1,3 +1,4 @@
+import { linhaCartaoNubank } from "./nubank";
 import { parseBRL } from "@/lib/money";
 import type { ArquivoLido, LinhaImportada, TipoLinha } from "./types";
 
@@ -81,6 +82,8 @@ function dataCsv(s: string): string | null {
   if (m) return `${m[1]}-${m[2]}-${m[3]}`;
   m = /^(\d{2})\/(\d{2})\/(\d{4})/.exec(s);
   if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+  m = /^(\d{2})\/(\d{2})\/(\d{2})$/.exec(s.trim());
+  if (m) return `20${m[3]}-${m[2]}-${m[1]}`;
   return null;
 }
 
@@ -94,17 +97,29 @@ function valorCsv(s: string): number | null {
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
+const NAO_E_LANCAMENTO = /saldo anterior|saldo do dia|saldo final|^total|^saldo$|s\/ ?saldo/i;
+
 export function lerCsv(texto: string): ArquivoLido {
-  const linhasBrutas = texto.replace(/^﻿/, "").split(/\r?\n/).filter((l) => l.trim());
-  if (linhasBrutas.length < 2) throw new Error("CSV vazio");
+  const todas = texto.replace(/^\uFEFF/, "").split(/\r?\n/).filter((l) => l.trim());
+  if (todas.length < 2) throw new Error("CSV vazio");
+  // Bancos como o Bradesco põem linhas de título antes do cabeçalho: procura a linha com Data + Valor/Crédito/Débito
+  const ehCabecalho = (l: string) => {
+    const n = norm(l);
+    return /\b(data|date)\b/.test(n) && /(valor|amount|value|quantia|credito|debito)/.test(n);
+  };
+  const iCab = todas.slice(0, 20).findIndex(ehCabecalho);
+  if (iCab < 0) throw new Error("Não encontrei as colunas de data e valor no CSV. Exporte o extrato em OFX (Money) ou CSV com cabeçalho.");
+  const linhasBrutas = todas.slice(iCab);
   const sep = (linhasBrutas[0]!.match(/;/g)?.length ?? 0) > (linhasBrutas[0]!.match(/,/g)?.length ?? 0) ? ";" : ",";
   const cab = separar(linhasBrutas[0]!, sep).map(norm);
   const col = (...nomes: string[]) => cab.findIndex((c) => nomes.some((n) => c === n || c.includes(n)));
   const iData = col("data", "date");
   const iValor = col("valor", "amount", "value", "quantia");
+  const iCred = col("credito");
+  const iDeb = col("debito");
   const iDesc = col("descricao", "description", "title", "historico", "lancamento", "estabelecimento");
-  const iId = col("identificador", "id");
-  if (iData < 0 || iValor < 0) throw new Error("Não encontrei as colunas de data e valor no CSV");
+  const iId = col("identificador", "id", "docto", "documento");
+  if (iData < 0 || (iValor < 0 && iCred < 0 && iDeb < 0)) throw new Error("Não encontrei as colunas de data e valor no CSV");
   // CSV de cartão Nubank (date,title,amount): valor positivo é compra
   const ehCartaoNubank = cab.join(",") === "date,title,amount";
 
@@ -112,10 +127,21 @@ export function lerCsv(texto: string): ArquivoLido {
   for (const bruta of linhasBrutas.slice(1)) {
     const c = separar(bruta, sep);
     const date = dataCsv(c[iData] ?? "");
-    let valor = valorCsv(c[iValor] ?? "");
+    const desc = iDesc >= 0 ? (c[iDesc] ?? "") : "";
+    if (!date || NAO_E_LANCAMENTO.test(desc.trim())) continue;
+    let valor: number | null;
+    if (iValor >= 0) valor = valorCsv(c[iValor] ?? "");
+    else {
+      const cr = iCred >= 0 ? (valorCsv(c[iCred] ?? "") ?? 0) : 0;
+      const db = iDeb >= 0 ? (valorCsv(c[iDeb] ?? "") ?? 0) : 0;
+      valor = Math.abs(cr) - Math.abs(db);
+    }
     if (valor === null || valor === 0) continue;
-    if (ehCartaoNubank) valor = -valor;
-    linhas.push(linhaDeValor(linhas.length, date, iDesc >= 0 ? (c[iDesc] ?? "") : "", valor, iId >= 0 && iId !== iDesc ? c[iId] : undefined));
+    if (ehCartaoNubank) {
+      linhas.push(linhaCartaoNubank(linhas.length, date, desc, valor));
+      continue;
+    }
+    linhas.push(linhaDeValor(linhas.length, date, desc, valor, iId >= 0 && iId !== iDesc ? c[iId] : undefined));
   }
   return {
     formato: "csv",

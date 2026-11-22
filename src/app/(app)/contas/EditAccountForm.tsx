@@ -34,7 +34,7 @@ export function EditAccountForm({
       </div>
       <p className="hint">
         {cartao
-          ? "Use valor negativo para dívida (ex.: -1.120,40). O app ajusta o saldo inicial para bater com esse valor, mantendo todos os lançamentos."
+          ? "O limite usado que aparece hoje no app do cartão (total devido, incluindo parcelas futuras). O app ajusta para bater com esse valor, mantendo todos os lançamentos."
           : "Digite o valor que aparece hoje no app do banco ou do benefício. O app ajusta o saldo inicial para bater com esse valor, mantendo todos os lançamentos."}
       </p>
       {cartao && (

@@ -103,10 +103,50 @@ describe("OFX e CSV", () => {
       ["2026-11-01", "receita", 380000, "ghi"],
     ]);
   });
-  it("CSV do cartão Nubank (date,title,amount): positivo é compra", () => {
-    const r = lerCsv("date,title,amount\n2026-11-10,Padaria,12.50\n2026-11-05,Pagamento recebido,-500.00");
+  it("CSV do cartão Nubank (date,title,amount): positivo é compra; pagamento da fatura não é receita", () => {
+    const r = lerCsv("date,title,amount\n2026-11-10,Padaria,12.50\n2026-11-05,Pagamento recebido,-500.00\n2026-11-06,Estorno Loja,-20.00");
     expect(r.contaSugerida).toBe("cartao_credito");
-    expect(r.linhas.map((l) => [l.kind, l.amountCents])).toEqual([["despesa", 1250], ["receita", 50000]]);
+    expect(r.linhas.map((l) => [l.kind, l.tipo, l.amountCents, l.incluir])).toEqual([
+      ["despesa", "compra", 1250, true],
+      ["transferencia", "pagamento_fatura", 50000, false],
+      ["receita", "estorno", 2000, true],
+    ]);
+  });
+  it("CSV do cartão Nubank: parcelas viram parcelamento e limite convertido não é gasto", () => {
+    const r = lerCsv(
+      [
+        "date,title,amount",
+        "2026-10-29,Loja Exemplo Relojoaria - Parcela 6/10,179.80",
+        "2026-11-09,Perfumaria Exemplo - Parcela 1/3,123.97",
+        "2026-10-29,Pix no Crédito - Fulana Exemplo - 2/2,42.28",
+        "2026-11-07,Limite convertido em saldo na sua conta do Nubank,103.74",
+        "2026-11-09,IOF de compra internacional,4.00",
+      ].join("\n"),
+    );
+    const [antiga, nova, pix, limite, iof] = r.linhas;
+    expect(antiga).toMatchObject({ tipo: "parcela", date: null, dataNaFatura: "2026-10-29", description: "Loja Exemplo Relojoaria", parcela: { atual: 6, total: 10 } });
+    expect(nova).toMatchObject({ tipo: "parcela", date: "2026-11-09", parcela: { atual: 1, total: 3 } });
+    expect(pix).toMatchObject({ tipo: "parcela", description: "Pix no Crédito - Fulana Exemplo", parcela: { atual: 2, total: 2 } });
+    expect(limite).toMatchObject({ tipo: "operacao_credito", incluir: false });
+    expect(iof).toMatchObject({ tipo: "tarifa", amountCents: 400 });
+  });
+  it("CSV do Bradesco: título antes do cabeçalho, colunas Crédito e Débito, linhas de saldo ignoradas", () => {
+    const csv = [
+      "Extrato de: Agência: 0000 | Conta: 00000-0",
+      "",
+      "Data;Histórico;Docto.;Crédito (R$);Débito (R$);Saldo (R$)",
+      "31/10/2026;SALDO ANTERIOR;;;;1.000,00",
+      "03/11/2026;PIX QR CODE DINAMICO;123;;45,90;954,10",
+      "05/11/2026;TRANSFERENCIA PIX;456;200,00;;1.154,10",
+      "06/11/26;Pagto Cartao Credito;789;;300,00;854,10",
+      "Total;;;200,00;345,90;",
+    ].join("\n");
+    const r = lerCsv(decodificar(new Uint8Array(Buffer.from(csv, "latin1"))));
+    expect(r.linhas.map((l) => [l.date, l.kind, l.amountCents, l.externalId])).toEqual([
+      ["2026-11-03", "despesa", 4590, "123"],
+      ["2026-11-05", "receita", 20000, "456"],
+      ["2026-11-06", "transferencia", 30000, "789"],
+    ]);
   });
   it("CSV com ponto e vírgula, valor brasileiro e Latin-1", () => {
     const bytes = new Uint8Array([...Buffer.from("Data;Histórico;Valor\n03/11/2026;Padaria São José;-1.234,56\n", "latin1")]);

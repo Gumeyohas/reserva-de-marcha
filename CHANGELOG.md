@@ -2,6 +2,23 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.8.0] — 2026-11-22
+
+### Novo
+- **Conta de outra pessoa** (tipo "Conta de outra pessoa", ex.: a conta do pai): o saldo não entra no dinheiro livre e
+  os gastos nela aparecem em Movimentações, mas ficam fora das despesas e do orçamento (mostrados à parte).
+- Importar **extrato CSV do Bradesco**: acha o cabeçalho depois das linhas de título, lê as colunas Crédito/Débito,
+  datas com ano de 2 dígitos e ignora linhas de saldo e total.
+
+### Corrigido
+- **CSV do cartão Nubank**: "Pagamento recebido" agora é pagamento da fatura (vem desmarcado), não receita;
+  parcelas ("- Parcela 6/10", "Pix no Crédito … - 2/2") viram parcelamento na fatura certa; "Limite convertido em
+  saldo" vem desmarcado com explicação.
+- Cartão: o valor devido é digitado positivo (ex.: 1.562,29) e vira dívida. Antes, positivo virava crédito.
+
+### Banco
+- Migração 0007: novo valor `terceiros` no tipo de conta.
+
 ## [0.7.1] — 2026-11-22
 
 ### Novo

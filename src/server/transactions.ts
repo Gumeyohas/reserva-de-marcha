@@ -239,16 +239,21 @@ export interface ResumoMes {
   semData: number;
   /** Reembolsos recebidos que compensam despesas deste mês (já descontados de despesasCents). */
   reembolsadoCents: number;
+  /** Seus gastos em contas de outras pessoas (fora de despesasCents). */
+  pagoPorTerceirosCents: number;
   porCategoria: { id: string | null; nome: string; cor: string; totalCents: number }[];
 }
 
 /** Totais de um mês (lançamentos pagos e pendentes com data no mês). Despesas agrupadas pela categoria principal. */
 export async function monthSummary(db: DB, userId: string, mes: string): Promise<ResumoMes> {
   const { inicio, fim } = intervaloDoMes(mes);
-  const doMes = and(eq(transactions.userId, userId), isNull(transactions.deletedAt), gte(transactions.date, inicio), lt(transactions.date, fim));
+  const doMesTodas = and(eq(transactions.userId, userId), isNull(transactions.deletedAt), gte(transactions.date, inicio), lt(transactions.date, fim));
+  // Contas de outras pessoas (ex.: do pai) ficam fora das despesas, receitas e do orçamento
+  const deTerceiros = sql`${transactions.accountId} in (select ${accounts.id} from ${accounts} where ${accounts.userId} = ${userId} and ${accounts.type}::text = 'terceiros')`;
+  const doMes = and(doMesTodas, sql`not (${deTerceiros})`);
   const mae = alias(categories, "mae");
   const orig = alias(transactions, "orig");
-  const [totais, cats, pend, reemb] = await Promise.all([
+  const [totais, cats, pend, reemb, terceiros] = await Promise.all([
     db
       .select({ kind: transactions.kind, total: sql<string>`sum(${transactions.amountCents})` })
       .from(transactions)
@@ -296,6 +301,10 @@ export async function monthSummary(db: DB, userId: string, mes: string): Promise
         ),
       )
       .groupBy(sql`1`),
+    db
+      .select({ total: sql<string>`coalesce(sum(${transactions.amountCents}), 0)` })
+      .from(transactions)
+      .where(and(doMesTodas, eq(transactions.kind, "despesa"), deTerceiros)),
   ]);
   const t = Object.fromEntries(totais.map((r) => [r.kind, Number(r.total)]));
   const reembPorCat = new Map(reemb.map((r) => [r.id, Number(r.total)]));
@@ -316,6 +325,7 @@ export async function monthSummary(db: DB, userId: string, mes: string): Promise
     aConfirmar: pend[0]?.aConfirmar ?? 0,
     semData: pend[0]?.semData ?? 0,
     reembolsadoCents,
+    pagoPorTerceirosCents: Number(terceiros[0]?.total ?? 0),
     porCategoria,
   };
 }
