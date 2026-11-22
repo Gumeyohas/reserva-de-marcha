@@ -230,6 +230,7 @@ export const confirmacaoInput = z.object({
         categoryId: z.uuid().nullable(),
         contraparteId: z.uuid().nullable(),
         parcela: z.object({ atual: z.number().int().min(1).max(48), total: z.number().int().min(2).max(48), descricaoBase: z.string().max(120) }).optional(),
+        dataNaFatura: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       }),
     )
     .max(1000),
@@ -289,7 +290,8 @@ export async function confirmarImportacao(db: DB, userId: string, c: Confirmacao
 
       if (l.parcela) {
         const restantes = l.parcela.total - l.parcela.atual + 1;
-        const fatura = c.faturaMes ?? (l.date ? faturaDaCompra(l.date, conta.closingDay ?? 1) : null);
+        const ref = l.date ?? l.dataNaFatura ?? null;
+        const fatura = c.faturaMes ?? (ref ? faturaDaCompra(ref, conta.closingDay ?? 1) : null);
         if (!fatura) throw new DomainError("Não foi possível identificar a fatura das parcelas");
         const [nova] = await tx
           .insert(transactions)

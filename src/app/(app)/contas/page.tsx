@@ -21,7 +21,7 @@ import { EditAccountForm } from "./EditAccountForm";
 
 export const metadata: Metadata = { title: "Contas" };
 
-const ORDEM: AccountGroup[] = ["livre", "credito", "beneficio", "investimento"];
+const ORDEM: AccountGroup[] = ["livre", "credito", "beneficio", "investimento", "terceiros"];
 
 export default async function ContasPage() {
   const user = await requireUser();
@@ -40,6 +40,7 @@ export default async function ContasPage() {
     credito: "Compras entram na data da compra; pagar a fatura é transferência",
     beneficio: "Separados do dinheiro livre",
     investimento: "Fora do dinheiro livre",
+    terceiros: "O saldo não é seu. Seus gastos nela aparecem separados e não entram nas despesas nem no orçamento",
   };
   const ativas = contas.filter((c) => !c.archived);
   const arquivadas = contas.filter((c) => c.archived);
@@ -144,7 +145,7 @@ export default async function ContasPage() {
                               id: c.id,
                               name: c.name,
                               type: c.type,
-                              balance: formatBRL(saldo)
+                              balance: formatBRL(c.type === "cartao_credito" ? -saldo : saldo)
                                 .replace("R$", "")
                                 .trim(),
                               creditLimit: c.creditLimitCents

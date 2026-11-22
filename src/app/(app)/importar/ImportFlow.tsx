@@ -86,6 +86,7 @@ export function ImportFlow({ contas, categorias }: { contas: ContaOpcao[]; categ
           categoryId: l.kind === "transferencia" ? null : l.categoryId,
           contraparteId: l.kind === "transferencia" ? l.contraparteId : null,
           parcela: l.parcela,
+          dataNaFatura: l.dataNaFatura,
         })),
       });
       if (!res.ok) setErro(res.erro);

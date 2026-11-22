@@ -197,6 +197,12 @@ export default async function MovimentacoesPage({
         )}
       </div>
 
+      {!semData && !busca && resumo.pagoPorTerceirosCents > 0 && (
+        <p className="hint -mt-1">
+          Fora das despesas: {formatBRL(resumo.pagoPorTerceirosCents)} gastos em contas de outras pessoas.
+        </p>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
           role="group"

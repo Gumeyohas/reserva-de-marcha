@@ -272,6 +272,8 @@ export async function benefitOverview(db: DB, userId: string, hoje = todayISO())
           gte(transactions.date, inicio),
           lt(transactions.date, fim),
           ne(accounts.type, "vale_transporte"),
+          // ::text: funciona mesmo antes da migração 0007 criar o valor no enum
+          sql`${accounts.type}::text <> 'terceiros'`,
           sql`coalesce(${mae.name}, ${categories.name}) = 'Transporte'`,
         ),
       ),

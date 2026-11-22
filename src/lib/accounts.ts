@@ -4,7 +4,7 @@ import type { AccountType } from "@/db/schema";
  * Grupos de conta. Só o grupo "livre" (corrente, salário, poupança, espécie) entra no "dinheiro disponível".
  * Benefícios (VR, VT, auxílio-saúde) têm controle próprio e nunca se misturam ao dinheiro livre.
  */
-export type AccountGroup = "livre" | "credito" | "beneficio" | "investimento";
+export type AccountGroup = "livre" | "credito" | "beneficio" | "investimento" | "terceiros";
 
 export const ACCOUNT_TYPES: Record<AccountType, { label: string; group: AccountGroup; short: string }> = {
   corrente: { label: "Conta corrente", group: "livre", short: "Corrente" },
@@ -16,6 +16,7 @@ export const ACCOUNT_TYPES: Record<AccountType, { label: string; group: AccountG
   vale_transporte: { label: "Vale-transporte (VT)", group: "beneficio", short: "VT" },
   auxilio_saude: { label: "Auxílio-saúde (reembolso)", group: "beneficio", short: "Saúde" },
   investimento: { label: "Investimentos", group: "investimento", short: "Investimento" },
+  terceiros: { label: "Conta de outra pessoa", group: "terceiros", short: "De outra pessoa" },
 };
 
 export const ACCOUNT_GROUP_LABEL: Record<AccountGroup, string> = {
@@ -23,6 +24,7 @@ export const ACCOUNT_GROUP_LABEL: Record<AccountGroup, string> = {
   credito: "Cartões de crédito",
   beneficio: "Benefícios",
   investimento: "Investimentos",
+  terceiros: "Contas de outras pessoas",
 };
 
 export function accountGroup(type: AccountType): AccountGroup {
@@ -65,6 +67,9 @@ export function summarizeBalances(accounts: BalanceInput[]): BalanceSummary {
         break;
       case "credito":
         summary.cartaoDevedorCents += -a.balanceCents;
+        break;
+      case "terceiros":
+        // Dinheiro de outra pessoa: não entra em nenhum total
         break;
     }
   }

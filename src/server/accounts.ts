@@ -66,7 +66,8 @@ export async function createAccount(db: DB, userId: string, input: AccountInput)
         institutionId: input.institutionId,
         name: input.name,
         type: input.type,
-        openingBalanceCents: input.openingBalance,
+        // Cartão: o valor digitado é quanto se deve; guardamos como saldo negativo (dívida)
+        openingBalanceCents: input.type === "cartao_credito" ? -Math.abs(input.openingBalance) : input.openingBalance,
         openingDate: input.openingDate,
         creditLimitCents: input.creditLimit,
         closingDay: input.closingDay,
@@ -108,7 +109,8 @@ export async function updateAccount(db: DB, userId: string, input: AccountUpdate
   let openingDate = atual.openingDate;
   if (input.balance !== null) {
     const deltas = await balanceDeltas(db, userId);
-    opening = input.balance - (deltas.get(atual.id) ?? 0);
+    const alvo = cartao ? -Math.abs(input.balance) : input.balance;
+    opening = alvo - (deltas.get(atual.id) ?? 0);
     openingDate = todayISO();
   }
   try {

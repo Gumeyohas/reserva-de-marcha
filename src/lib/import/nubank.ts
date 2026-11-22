@@ -43,42 +43,7 @@ export function lerFaturaNubank(linhas: string[]): ArquivoLido {
     const date = iso(anoDe(mes), mes, Number(m[1]));
     const desc = m[3]!.trim();
     const valor = valorBR(m[4]!)!;
-    const idx = resultado.length;
-    const parcela = / - Parcela (\d{1,2})\/(\d{1,2})$/.exec(desc);
-
-    if (/^Pagamento em \d{2} [A-Z]{3}/.test(desc)) {
-      resultado.push({
-        idx, date, description: "Pagamento da fatura anterior", amountCents: Math.abs(valor), kind: "transferencia", tipo: "pagamento_fatura", incluir: false,
-        nota: "Pagamento da fatura: importe pelo extrato da conta de onde saiu o dinheiro, para não contar duas vezes.",
-      });
-    } else if (/^Limite convertido em saldo/.test(desc)) {
-      resultado.push({
-        idx, date, description: desc, amountCents: Math.abs(valor), kind: "despesa", tipo: "operacao_credito", incluir: false,
-        nota: "Crédito transformado em saldo na conta (com juros e IOF). Decida como lançar: o valor caiu na sua conta e a dívida ficou no cartão.",
-      });
-    } else if (/^IOF de /.test(desc)) {
-      resultado.push({ idx, date, description: desc.replace(/"/g, ""), amountCents: valor, kind: "despesa", tipo: "tarifa", incluir: true });
-    } else if (valor < 0) {
-      resultado.push({ idx, date, description: desc, amountCents: -valor, kind: "receita", tipo: "estorno", incluir: true, nota: "Estorno/crédito no cartão: abate a fatura." });
-    } else if (parcela) {
-      const atual = Number(parcela[1]);
-      const total = Number(parcela[2]);
-      const base = desc.replace(/ - Parcela \d{1,2}\/\d{1,2}$/, "").trim();
-      resultado.push({
-        idx,
-        // A data na fatura de uma parcela antiga é a do início do ciclo, não a da compra: não usamos como data da compra
-        date: atual === 1 ? date : null,
-        description: base,
-        amountCents: valor,
-        kind: "despesa",
-        tipo: "parcela",
-        parcela: { atual, total, descricaoBase: base },
-        incluir: true,
-        nota: atual === 1 ? `Compra parcelada em ${total}x` : `Parcela ${atual}/${total}: vira um parcelamento com ${atual - 1} parcela(s) já paga(s) antes do app`,
-      });
-    } else {
-      resultado.push({ idx, date, description: desc, amountCents: valor, kind: "despesa", tipo: "compra", incluir: true });
-    }
+    resultado.push(linhaCartaoNubank(resultado.length, date, desc, valor));
   }
 
   if (resultado.length === 0) avisos.push("Nenhum lançamento encontrado na fatura.");
@@ -98,4 +63,46 @@ export function lerFaturaNubank(linhas: string[]): ArquivoLido {
     meta: { periodo: periodo ? `${periodo[1]} a ${periodo[2]} ${periodo[3]}` : undefined, vencimento: iso(anoVenc, mesVenc, Number(venc[1])), faturaMes, totalCents },
     avisos,
   };
+}
+
+/**
+ * Classifica uma linha de cartão Nubank (PDF ou CSV). `valor` positivo = compra; negativo = crédito.
+ * `date` é a data que aparece na fatura (numa parcela antiga, é a do ciclo, não a da compra).
+ */
+export function linhaCartaoNubank(idx: number, date: string | null, descBruta: string, valor: number): LinhaImportada {
+  const desc = descBruta.replace(/\s+/g, " ").trim();
+  const parcela = / - (?:Parcela )?(\d{1,2})\/(\d{1,2})$/.exec(desc);
+  if (/^Pagamento (em \d{2} [A-Z]{3}|recebido)/i.test(desc)) {
+    return {
+      idx, date, description: "Pagamento da fatura anterior", amountCents: Math.abs(valor), kind: "transferencia", tipo: "pagamento_fatura", incluir: false,
+      nota: "Pagamento da fatura: importe pelo extrato da conta de onde saiu o dinheiro, para não contar duas vezes.",
+    };
+  }
+  if (/^Limite convertido em saldo/i.test(desc)) {
+    return {
+      idx, date, description: desc, amountCents: Math.abs(valor), kind: "despesa", tipo: "operacao_credito", incluir: false,
+      nota: "Crédito transformado em saldo na conta: o dinheiro foi para a conta Nubank e a dívida ficou no cartão. Não é gasto; lance como transferência cartão → conta.",
+    };
+  }
+  if (/^IOF de /.test(desc)) return { idx, date, description: desc.replace(/"/g, ""), amountCents: Math.abs(valor), kind: "despesa", tipo: "tarifa", incluir: true };
+  if (valor < 0) return { idx, date, description: desc, amountCents: -valor, kind: "receita", tipo: "estorno", incluir: true, nota: "Estorno/crédito no cartão: abate a fatura." };
+  if (parcela && Number(parcela[2]) >= 2 && Number(parcela[1]) <= Number(parcela[2])) {
+    const atual = Number(parcela[1]);
+    const total = Number(parcela[2]);
+    const base = desc.slice(0, parcela.index).trim();
+    return {
+      idx,
+      // A data na fatura de uma parcela antiga é a do ciclo, não a da compra: não vira data da compra
+      date: atual === 1 ? date : null,
+      dataNaFatura: date ?? undefined,
+      description: base,
+      amountCents: valor,
+      kind: "despesa",
+      tipo: "parcela",
+      parcela: { atual, total, descricaoBase: base },
+      incluir: true,
+      nota: atual === 1 ? `Compra parcelada em ${total}x` : `Parcela ${atual}/${total}: vira um parcelamento com ${atual - 1} parcela(s) já paga(s) antes do app`,
+    };
+  }
+  return { idx, date, description: desc, amountCents: valor, kind: "despesa", tipo: "compra", incluir: true };
 }

@@ -74,7 +74,10 @@ try {
   await page.getByText("Conta atualizada").waitFor();
   await page.locator("summary", { hasText: "VR" }).getByText("R$ 890,83").waitFor();
   await page.locator("summary", { hasText: "VR" }).click();
-  await conta("Bradesco 2", "Bradesco", "corrente", "");
+  await conta("Conta do pai", "Bradesco", "terceiros", "5.000,00");
+  await page.getByRole("heading", { name: "Contas de outras pessoas" }).waitFor();
+  // Dinheiro livre continua só com o Bradesco (3.000)
+  assert.match(await page.locator("section[aria-label='Totais']").innerText(), /Dinheiro livre\s*R\$\s*3\.000,00/);
   await foto("contas-desktop");
   ok("contas: saldo de hoje com explicação, data opcional e edição do saldo");
 

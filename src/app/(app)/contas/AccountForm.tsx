@@ -66,14 +66,20 @@ export function AccountForm({ institutions, hoje }: { institutions: { id: string
           </label>
         </div>
       )}
+      {tipo === "terceiros" && (
+        <p className="rounded-xl bg-accent-soft px-3 py-2 text-[13px] text-accent-strong">
+          Para a conta de outra pessoa que você usa (ex.: do seu pai). O saldo não entra no seu dinheiro livre e os seus gastos nela ficam separados: aparecem em
+          Movimentações, mas não somam nas suas despesas nem no orçamento.
+        </p>
+      )}
       <div className="flex flex-col gap-2 rounded-2xl border border-line bg-ground/60 p-3">
         <label className={label}>
           {cartao ? "Quanto você deve hoje no cartão" : `Saldo de hoje (${hojeCurto})`}
-          <input name="openingBalance" inputMode="decimal" placeholder={cartao ? "-0,00" : "0,00"} className={input} />
+          <input name="openingBalance" inputMode="decimal" placeholder="0,00" className={input} />
         </label>
         <p className="hint">
           {cartao
-            ? "Use valor negativo (ex.: -1.120,40). Vai importar a fatura? Deixe 0: as compras dela formam a dívida."
+            ? "Limite usado que aparece hoje no app do cartão (ex.: 1.120,40). Vai importar a fatura? Deixe 0 e depois ajuste em Editar: o app desconta o que foi importado."
             : "O valor que aparece hoje no app do banco. Vai importar o extrato? Pode deixar 0: o app ajusta pelo saldo do extrato."}
         </p>
         {outraData ? (

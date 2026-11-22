@@ -45,7 +45,7 @@ const confirmar = (r: Revisao, extra: Partial<Parameters<typeof confirmarImporta
   ajustarSaldoCents: null,
   linhas: r.linhas
     .filter((l) => l.incluir)
-    .map((l) => ({ hash: l.hash, date: l.date, description: l.description, amountCents: l.amountCents, kind: l.kind, tipo: l.tipo, categoryId: l.categoryId, contraparteId: l.contraparteId, parcela: l.parcela })),
+    .map((l) => ({ hash: l.hash, date: l.date, description: l.description, amountCents: l.amountCents, kind: l.kind, tipo: l.tipo, categoryId: l.categoryId, contraparteId: l.contraparteId, parcela: l.parcela, dataNaFatura: l.dataNaFatura })),
   ...extra,
 });
 
@@ -159,5 +159,18 @@ describe("importação", () => {
     await expect(confirmarImportacao(ctx.db, USER_B, confirmar(r))).rejects.toThrow("Conta não encontrada");
     await createInstitution(ctx.db, USER_B, institutionInput.parse({ name: "Outro", kind: "beneficio" }));
     await expect(prepararRevisao(ctx.db, USER_B, lerExtratoPluxee(pluxee))).rejects.toThrow(/Cadastre a conta do VR/);
+  });
+
+  it("CSV do cartão Nubank: parcela antiga vira parcelamento na fatura certa e pagamento não vira receita", async () => {
+    const { lerCsv } = await import("@/lib/import/bancos");
+    const csv = "date,title,amount\n2026-12-29,Loja Csv Exemplo - Parcela 6/10,179.80\n2027-01-03,Pagamento recebido,-500.00\n2027-01-06,Padaria Csv,12.50";
+    const r = await prepararRevisao(ctx.db, USER_A, lerCsv(csv), cartao);
+    expect(r.linhas.find((l) => l.tipo === "pagamento_fatura")!.incluir).toBe(false);
+    const res = await confirmarImportacao(ctx.db, USER_A, confirmar(r));
+    expect(res).toMatchObject({ importados: 2, parcelamentos: 1 });
+    const c = await commitments(ctx.db, USER_A, 12, "2027-01-10");
+    const p = c.planos.find((x) => x.description === "Loja Csv Exemplo")!;
+    expect(p).toMatchObject({ installments: 10, paidBefore: 5 });
+    expect((await monthSummary(ctx.db, USER_A, "2027-01")).receitasCents).toBe(0);
   });
 });

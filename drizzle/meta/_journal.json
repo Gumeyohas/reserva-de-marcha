@@ -50,6 +50,13 @@
       "when": 1794885218367,
       "tag": "0006_beneficios_orcamento",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795386703632,
+      "tag": "0007_conta_terceiros",
+      "breakpoints": true
     }
   ]
 }

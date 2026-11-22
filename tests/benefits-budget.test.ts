@@ -195,3 +195,35 @@ describe("editar conta: saldo de hoje", () => {
     await ctx.close();
   });
 });
+
+describe("conta de outra pessoa e dívida do cartão", () => {
+  it("gastos na conta do pai não entram nas despesas, no orçamento nem no dinheiro livre", async () => {
+    const { getBalanceSummary } = await import("@/server/accounts");
+    const U = "00000000-0000-4000-8000-0000000000c2";
+    const ctx = await createTestDb();
+    await seedUser(ctx.db, U);
+    const inst = (await listInstitutions(ctx.db, U))[0]!.id;
+    const minha = await createAccount(ctx.db, U, accountInput.parse({ name: "Minha", institutionId: inst, type: "corrente", openingBalance: "1.000,00" }));
+    const pai = await createAccount(ctx.db, U, accountInput.parse({ name: "Conta do pai", institutionId: inst, type: "terceiros", openingBalance: "5.000,00" }));
+    await createTransaction(ctx.db, U, transactionInput.parse({ kind: "despesa", accountId: minha.id, amount: "100,00", description: "Mercado", date: "2026-11-10" }));
+    await createTransaction(ctx.db, U, transactionInput.parse({ kind: "despesa", accountId: pai.id, amount: "250,00", description: "Restaurante", date: "2026-11-11" }));
+    const r = await monthSummary(ctx.db, U, "2026-11");
+    expect(r).toMatchObject({ despesasCents: 10000, pagoPorTerceirosCents: 25000 });
+    expect((await getBalanceSummary(ctx.db, U)).livreCents).toBe(90000);
+    await ctx.close();
+  });
+
+  it("cartão: o valor devido é digitado positivo e vira dívida", async () => {
+    const { updateAccount, getBalanceSummary } = await import("@/server/accounts");
+    const U = "00000000-0000-4000-8000-0000000000c3";
+    const ctx = await createTestDb();
+    await seedUser(ctx.db, U);
+    const inst = (await listInstitutions(ctx.db, U))[0]!.id;
+    const card = await createAccount(ctx.db, U, accountInput.parse({ name: "Cartão", institutionId: inst, type: "cartao_credito", openingBalance: "1.562,29", closingDay: "25", dueDay: "10" }));
+    expect((await getBalanceSummary(ctx.db, U)).cartaoDevedorCents).toBe(156229);
+    await createTransaction(ctx.db, U, transactionInput.parse({ kind: "despesa", accountId: card.id, amount: "100,00", description: "Compra", date: "2026-11-10" }));
+    await updateAccount(ctx.db, U, { id: card.id, name: "Cartão", balance: 200000, creditLimit: null, closingDay: 25, dueDay: 10 });
+    expect((await listAccounts(ctx.db, U))[0]!.balanceCents).toBe(-200000);
+    await ctx.close();
+  });
+});

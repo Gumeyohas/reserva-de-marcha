@@ -4,6 +4,7 @@ import { formatBRL } from "@/lib/money";
 import type { TransactionRow } from "@/server/transactions";
 
 function sinal(t: TransactionRow) {
+  if (t.accountType === "terceiros" && t.kind === "despesa") return { texto: `− ${formatBRL(t.amountCents)}`, cor: "text-muted" };
   if (t.reimbursesId) return { texto: `+ ${formatBRL(t.amountCents)}`, cor: "text-muted" };
   if (t.kind === "receita") return { texto: `+ ${formatBRL(t.amountCents)}`, cor: "text-accent" };
   if (t.kind === "despesa") return { texto: `− ${formatBRL(t.amountCents)}`, cor: "" };
@@ -30,7 +31,7 @@ export function LinhaLancamento({ t, compacto = false }: { t: TransactionRow; co
   const transfer = t.kind === "transferencia";
   const categoria = t.reimbursesId ? "Reembolso" : transfer ? "Transferência" : (t.categoryName ?? "Sem categoria");
   const conta = transfer ? `${t.accountName} → ${t.toAccountName}` : t.accountName;
-  const nota = t.reimbursesId ? "Compensa a despesa, não é receita" : transfer ? "Não conta como gasto" : t.paymentMethod ? PAYMENT_LABEL[t.paymentMethod] : null;
+  const nota = t.accountType === "terceiros" ? "Pago por outra pessoa: fora das suas despesas" : t.reimbursesId ? "Compensa a despesa, não é receita" : transfer ? "Não conta como gasto" : t.paymentMethod ? PAYMENT_LABEL[t.paymentMethod] : null;
   const grade = compacto ? "grid-cols-[auto_minmax(0,1fr)_auto]" : "grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-cols-[auto_minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_auto]";
   return (
     <li>
