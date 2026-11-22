@@ -174,3 +174,24 @@ describe("benefícios, reembolsos e orçamento no banco", () => {
     expect(rows.find((r) => r.userId === USER_B)?.savingsGoalCents).toBe(50000);
   });
 });
+
+describe("editar conta: saldo de hoje", () => {
+  it("recalcula o saldo inicial para o saldo atual bater, mantendo os lançamentos", async () => {
+    const { updateAccount } = await import("@/server/accounts");
+    // Usuário novo: o seed guarda em memória quem já foi preparado
+    const U = "00000000-0000-4000-8000-0000000000c1";
+    const ctx = await createTestDb();
+    await seedUser(ctx.db, U);
+    const inst = (await listInstitutions(ctx.db, U))[0]!.id;
+    const vr = await createAccount(ctx.db, U, accountInput.parse({ name: "Vale Refeição", institutionId: inst, type: "vale_refeicao" }));
+    await createTransaction(ctx.db, U, transactionInput.parse({ kind: "despesa", accountId: vr.id, amount: "42,00", description: "Almoço", date: "2026-11-10" }));
+    await updateAccount(ctx.db, U, { id: vr.id, name: "VR Pluxee", balance: 89083, creditLimit: null, closingDay: null, dueDay: null });
+    const c = (await listAccounts(ctx.db, U)).find((a) => a.id === vr.id)!;
+    expect(c).toMatchObject({ name: "VR Pluxee", balanceCents: 89083, openingBalanceCents: 89083 + 4200 });
+    // sem saldo: só renomeia
+    await updateAccount(ctx.db, U, { id: vr.id, name: "VR", balance: null, creditLimit: null, closingDay: null, dueDay: null });
+    expect((await listAccounts(ctx.db, U)).find((a) => a.id === vr.id)!.balanceCents).toBe(89083);
+    await expect(updateAccount(ctx.db, USER_B, { id: vr.id, name: "x", balance: 1, creditLimit: null, closingDay: null, dueDay: null })).rejects.toThrow(DomainError);
+    await ctx.close();
+  });
+});

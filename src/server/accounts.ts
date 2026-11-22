@@ -3,7 +3,8 @@ import { and, asc, eq } from "drizzle-orm";
 import { accounts, institutions } from "@/db/schema";
 import type { DB } from "@/db/types";
 import { summarizeBalances } from "@/lib/accounts";
-import type { AccountInput } from "@/lib/validation";
+import { todayISO } from "@/lib/dates";
+import type { AccountInput, AccountUpdateInput } from "@/lib/validation";
 import { audit } from "./audit";
 import { balanceDeltas } from "./transactions";
 import { DomainError, isUniqueViolation } from "./errors";
@@ -88,4 +89,48 @@ export async function setAccountArchived(db: DB, userId: string, accountId: stri
     .returning({ id: accounts.id });
   if (rows.length === 0) throw new DomainError("Conta não encontrada");
   await audit(db, userId, archived ? "archive" : "restore", "account", accountId);
+}
+
+/**
+ * Edita a conta. Se `balance` vier preenchido, ele é o saldo que o banco mostra hoje:
+ * o saldo inicial é recalculado para que saldo inicial + lançamentos = esse valor.
+ */
+export async function updateAccount(db: DB, userId: string, input: AccountUpdateInput) {
+  const [atual] = await db
+    .select({ id: accounts.id, type: accounts.type, openingBalanceCents: accounts.openingBalanceCents, openingDate: accounts.openingDate })
+    .from(accounts)
+    .where(and(eq(accounts.id, input.id), eq(accounts.userId, userId)));
+  if (!atual) throw new DomainError("Conta não encontrada");
+  const cartao = atual.type === "cartao_credito";
+  if (cartao && (!input.closingDay || !input.dueDay)) throw new DomainError("Cartão precisa do dia de fechamento e de vencimento");
+
+  let opening = atual.openingBalanceCents;
+  let openingDate = atual.openingDate;
+  if (input.balance !== null) {
+    const deltas = await balanceDeltas(db, userId);
+    opening = input.balance - (deltas.get(atual.id) ?? 0);
+    openingDate = todayISO();
+  }
+  try {
+    await db
+      .update(accounts)
+      .set({
+        name: input.name,
+        openingBalanceCents: opening,
+        openingDate,
+        creditLimitCents: cartao ? input.creditLimit : null,
+        closingDay: cartao ? input.closingDay : null,
+        dueDay: cartao ? input.dueDay : null,
+        updatedAt: new Date(),
+      })
+      .where(eq(accounts.id, atual.id));
+  } catch (err) {
+    if (isUniqueViolation(err)) throw new DomainError("Já existe uma conta com esse nome");
+    throw err;
+  }
+  await audit(db, userId, "update", "account", atual.id, {
+    name: input.name,
+    saldoInicialAntes: atual.openingBalanceCents,
+    saldoInicialDepois: opening,
+  });
 }

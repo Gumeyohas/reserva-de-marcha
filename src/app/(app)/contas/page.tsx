@@ -17,6 +17,7 @@ import {
 import { listInstitutions } from "@/server/institutions";
 import { arquivarConta } from "./actions";
 import { AccountForm, InstitutionForm } from "./AccountForm";
+import { EditAccountForm } from "./EditAccountForm";
 
 export const metadata: Metadata = { title: "Contas" };
 
@@ -29,6 +30,7 @@ export default async function ContasPage() {
     listInstitutions(db, user.id),
     getBalanceSummary(db, user.id),
   ]);
+  const hoje = todayISO();
   const beneficios = Object.values(resumo.beneficiosCents).reduce(
     (s, v) => s + (v ?? 0),
     0,
@@ -106,53 +108,68 @@ export default async function ContasPage() {
                   </strong>
                 </div>
                 <ul>
-                  {lista.map((c) => (
-                    <li
-                      key={c.id}
-                      className="flex items-center gap-3 border-t border-line px-4 py-3"
-                    >
-                      <div className="flex min-w-0 grow flex-col">
-                        <span className="truncate text-[15px] font-bold">
-                          {c.name}
-                        </span>
-                        <span className="text-xs text-muted">
-                          {c.institutionName} — {ACCOUNT_TYPES[c.type].label}
-                          {c.type === "cartao_credito" &&
-                            c.closingDay &&
-                            `, fecha dia ${c.closingDay} e vence dia ${c.dueDay}`}
-                        </span>
-                      </div>
-                      <span
-                        className={`whitespace-nowrap text-[15px] font-extrabold ${currentBalance(c) < 0 ? "text-warn-text" : ""}`}
-                      >
-                        {formatBRL(currentBalance(c))}
-                      </span>
-                      <form action={arquivarConta}>
-                        <input type="hidden" name="id" value={c.id} />
-                        <input type="hidden" name="archived" value="true" />
-                        <button
-                          aria-label={`Arquivar ${c.name}`}
-                          title="Arquivar"
-                          className="btn btn-ghost btn-icon"
-                        >
-                          <svg
-                            aria-hidden="true"
-                            width="18"
-                            height="18"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
+                  {lista.map((c) => {
+                    const saldo = currentBalance(c);
+                    return (
+                      <li key={c.id} className="border-t border-line">
+                        <details className="group">
+                          <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 hover:bg-surface-2/60 [&::-webkit-details-marker]:hidden">
+                            <div className="flex min-w-0 grow flex-col">
+                              <span className="truncate text-[15px] font-bold">
+                                {c.name}
+                              </span>
+                              <span className="text-xs text-muted">
+                                {c.institutionName} —{" "}
+                                {ACCOUNT_TYPES[c.type].label}
+                                {c.type === "cartao_credito" &&
+                                  c.closingDay &&
+                                  `, fecha dia ${c.closingDay} e vence dia ${c.dueDay}`}
+                              </span>
+                            </div>
+                            <span
+                              className={`whitespace-nowrap text-[15px] font-extrabold ${saldo < 0 ? "text-warn-text" : ""}`}
+                            >
+                              {formatBRL(saldo)}
+                            </span>
+                            <span className="btn btn-ghost min-h-9 px-3 text-accent group-open:hidden">
+                              Editar
+                            </span>
+                            <span className="btn btn-ghost hidden min-h-9 px-3 group-open:inline-flex">
+                              Fechar
+                            </span>
+                          </summary>
+                          <EditAccountForm
+                            hoje={hoje}
+                            conta={{
+                              id: c.id,
+                              name: c.name,
+                              type: c.type,
+                              balance: formatBRL(saldo)
+                                .replace("R$", "")
+                                .trim(),
+                              creditLimit: c.creditLimitCents
+                                ? formatBRL(c.creditLimitCents)
+                                    .replace("R$", "")
+                                    .trim()
+                                : "",
+                              closingDay: c.closingDay,
+                              dueDay: c.dueDay,
+                            }}
+                          />
+                          <form
+                            action={arquivarConta}
+                            className="flex justify-end bg-ground/50 px-4 pb-4"
                           >
-                            <rect x="3" y="4" width="18" height="5" rx="1" />
-                            <path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4" />
-                          </svg>
-                        </button>
-                      </form>
-                    </li>
-                  ))}
+                            <input type="hidden" name="id" value={c.id} />
+                            <input type="hidden" name="archived" value="true" />
+                            <button className="btn btn-ghost min-h-9 text-sm">
+                              Arquivar conta
+                            </button>
+                          </form>
+                        </details>
+                      </li>
+                    );
+                  })}
                 </ul>
               </section>
             );
@@ -208,7 +225,7 @@ export default async function ContasPage() {
           <h2 className="text-[17px] font-extrabold">Nova conta</h2>
           <AccountForm
             institutions={instituicoes.map((i) => ({ id: i.id, name: i.name }))}
-            hoje={todayISO()}
+            hoje={hoje}
           />
         </section>
       </div>

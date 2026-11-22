@@ -95,7 +95,30 @@ export const categoryInput = z.object({
     .default("#5A6470"),
 });
 
+/** Editar conta: nome, saldo de hoje (o app recalcula o saldo inicial) e dados do cartão. */
+export const accountUpdateInput = z.object({
+  id: z.uuid(),
+  name,
+  balance: z
+    .string()
+    .trim()
+    .transform((v, ctx) => {
+      if (v === "") return null;
+      const cents = parseBRL(v);
+      if (cents === null) {
+        ctx.addIssue({ code: "custom", message: "Saldo: valor inválido" });
+        return z.NEVER;
+      }
+      return cents;
+    })
+    .prefault(""),
+  creditLimit: optionalMoney("Limite").prefault(""),
+  closingDay: day.prefault(""),
+  dueDay: day.prefault(""),
+});
+
 export type AccountInput = z.infer<typeof accountInput>;
+export type AccountUpdateInput = z.infer<typeof accountUpdateInput>;
 export type CategoryInput = z.infer<typeof categoryInput>;
 export type InstitutionInput = z.infer<typeof institutionInput>;
 
