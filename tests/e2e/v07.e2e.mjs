@@ -67,8 +67,16 @@ try {
   await page.getByLabel("Esse saldo era de qual dia?").waitFor();
   await conta("Bradesco", "Bradesco", "salario", "3.000,00");
   await conta("VR", "Pluxee", "vale_refeicao", "500,00");
+  // Editar o saldo de uma conta já criada
+  await page.locator("summary", { hasText: "VR" }).click();
+  await page.locator("details[open] input[name=balance]").fill("890,83");
+  await page.click("details[open] button:has-text('Salvar alterações')");
+  await page.getByText("Conta atualizada").waitFor();
+  await page.locator("summary", { hasText: "VR" }).getByText("R$ 890,83").waitFor();
+  await page.locator("summary", { hasText: "VR" }).click();
+  await conta("Bradesco 2", "Bradesco", "corrente", "");
   await foto("contas-desktop");
-  ok("contas: saldo de hoje com explicação e data opcional");
+  ok("contas: saldo de hoje com explicação, data opcional e edição do saldo");
 
   async function despesa(desc, valor, categoria, extra = {}) {
     await ir("/movimentacoes/nova");

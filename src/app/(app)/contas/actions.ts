@@ -4,8 +4,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { requireUser } from "@/lib/auth";
-import { accountInput, firstError, formToObject, institutionInput } from "@/lib/validation";
-import { createAccount, setAccountArchived } from "@/server/accounts";
+import { accountInput, accountUpdateInput, firstError, formToObject, institutionInput } from "@/lib/validation";
+import { createAccount, setAccountArchived, updateAccount } from "@/server/accounts";
 import { DomainError } from "@/server/errors";
 import { createInstitution } from "@/server/institutions";
 
@@ -45,4 +45,16 @@ export async function arquivarConta(form: FormData) {
   await setAccountArchived(db, user.id, id, archived);
   revalidatePath("/contas");
   revalidatePath("/inicio");
+}
+
+export async function editarConta(_prev: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const parsed = accountUpdateInput.safeParse(formToObject(form));
+  if (!parsed.success) return { ok: false, message: firstError(parsed.error) };
+  const r = await run(() => updateAccount(db, user.id, parsed.data), "Conta atualizada");
+  if (r?.ok) {
+    revalidatePath("/beneficios");
+    revalidatePath("/orcamento");
+  }
+  return r;
 }

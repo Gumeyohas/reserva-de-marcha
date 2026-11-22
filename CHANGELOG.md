@@ -2,6 +2,13 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.7.1] — 2026-11-22
+
+### Novo
+- Contas: botão **Editar** em cada conta. Dá para trocar o nome e informar o **saldo de hoje** de uma conta
+  já criada (o app recalcula o saldo inicial para bater com esse valor, sem mexer nos lançamentos). No cartão,
+  também limite, fechamento e vencimento. Arquivar passou para dentro da edição.
+
 ## [0.7.0] — 2026-11-17
 
 ### Novo
