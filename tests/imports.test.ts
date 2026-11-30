@@ -16,23 +16,23 @@ const fatura = [
   "Período vigente: 28 SET a 29 OUT",
   "Nu Pagamentos S.A.",
   "RESUMO DA FATURA ATUAL",
-  "Total a pagar | R$ 721,37",
+  "Total a pagar | R$ 561,70",
   "TRANSAÇÕES | DE 28 SET A 29 OUT",
-  "28 SET | •••• 8594 | Zp *Loja Exemplo - Parcela 4/10 | R$ 231,39",
-  "03 OUT | •••• 8594 | Mp *Aliexpress - Parcela 1/2 | R$ 103,96",
-  "11 OUT | •••• 8594 | Mc Donald S | R$ 100,00",
-  "23 OUT | •••• 8594 | Fulana Exemplo | R$ 21,26",
-  "23 OUT | •••• 8594 | Fulana Exemplo | R$ 21,26",
-  "09 OUT | •••• 8594 | Anthropic* Claude Sub | R$ 114,88",
-  '09 OUT | IOF de "Anthropic* Claude Sub" | R$ 4,02',
-  "12 OUT | •••• 8594 | Zig*Nosso Parque Bar | R$ 124,60",
-  "01 OUT | Pagamento em 01 OUT | −R$ 3.709,61",
+  "28 SET | •••• 0000 | Zp *Loja Exemplo - Parcela 4/10 | R$ 187,45",
+  "03 OUT | •••• 0000 | Mp *Loja Online - Parcela 1/2 | R$ 96,30",
+  "11 OUT | •••• 0000 | Lanchonete Exemplo | R$ 100,00",
+  "23 OUT | •••• 0000 | Fulana Exemplo | R$ 17,50",
+  "23 OUT | •••• 0000 | Fulana Exemplo | R$ 17,50",
+  "09 OUT | •••• 0000 | Github Exemplo Sub | R$ 52,90",
+  '09 OUT | IOF de "Github Exemplo Sub" | R$ 4,02',
+  "12 OUT | •••• 0000 | Zig*Bar Exemplo | R$ 88,20",
+  "01 OUT | Pagamento em 01 OUT | −R$ 2.950,00",
 ];
 
 const pluxee = [
-  "Pluxee", "Refeição", "Saldo disponível", "R$ 890,83",
-  "21 outubro 2026", "Mc Donald S | -R$ 42,90", "Compra no Refeição • 14:09",
-  "Disponibilizacao De Beneficio Online (credito) | +R$ 2.142,05", "Refeição • 00:00",
+  "Pluxee", "Refeição", "Saldo disponível", "R$ 640,27",
+  "21 outubro 2026", "Lanchonete Exemplo | -R$ 35,80", "Compra no Refeição • 14:09",
+  "Disponibilizacao De Beneficio Online (credito) | +R$ 1.980,00", "Refeição • 00:00",
 ];
 
 const confirmar = (r: Revisao, extra: Partial<Parameters<typeof confirmarImportacao>[2]> = {}) => ({
@@ -62,7 +62,7 @@ describe("importação", () => {
     const insts = await listInstitutions(ctx.db, USER_A);
     const nu = insts.find((i) => i.name === "Nubank")!.id;
     const plx = insts.find((i) => i.name === "Pluxee")!.id;
-    cartao = (await createAccount(ctx.db, USER_A, accountInput.parse({ name: "Cartão Nubank", institutionId: nu, type: "cartao_credito", closingDay: "29", dueDay: "5", creditLimit: "12.100,00" }))).id;
+    cartao = (await createAccount(ctx.db, USER_A, accountInput.parse({ name: "Cartão Nubank", institutionId: nu, type: "cartao_credito", closingDay: "29", dueDay: "5", creditLimit: "10.000,00" }))).id;
     vr = (await createAccount(ctx.db, USER_A, accountInput.parse({ name: "VR", institutionId: plx, type: "vale_refeicao" }))).id;
     corrente = (await createAccount(ctx.db, USER_A, accountInput.parse({ name: "Bradesco", institutionId: insts.find((i) => i.name === "Bradesco")!.id, type: "corrente", openingBalance: "2.000,00" }))).id;
   });
@@ -73,11 +73,11 @@ describe("importação", () => {
     await createTransaction(ctx.db, USER_A, transactionInput.parse({ kind: "despesa", accountId: cartao, amount: "100,00", description: "McDonalds", date: "2026-10-12" }));
     const r = await prepararRevisao(ctx.db, USER_A, lerFaturaNubank(fatura));
     expect(r.accountId).toBe(cartao);
-    const mc = r.linhas.find((l) => l.description === "Mc Donald S")!;
+    const mc = r.linhas.find((l) => l.description === "Lanchonete Exemplo")!;
     expect(mc.duplicada?.motivo).toBe("lancada_a_mao");
     expect(mc.incluir).toBe(false);
     expect(r.linhas.find((l) => l.tipo === "tarifa")!.categoryId).not.toBeNull();
-    expect(r.linhas.find((l) => l.description === "Anthropic* Claude Sub")!.origemCategoria).toBe("palavra-chave");
+    expect(r.linhas.find((l) => l.description === "Github Exemplo Sub")!.origemCategoria).toBe("palavra-chave");
     // Dois lançamentos idênticos no mesmo dia têm impressões diferentes
     const lili = r.linhas.filter((l) => l.description === "Fulana Exemplo");
     expect(new Set(lili.map((l) => l.hash)).size).toBe(2);
@@ -90,13 +90,14 @@ describe("importação", () => {
     expect(res).toMatchObject({ importados: 7, parcelamentos: 2, repetidos: 0 });
     const c = await commitments(ctx.db, USER_A, 3, "2026-10-15");
     const olx = c.planos.find((p) => p.description === "Zp *Loja Exemplo")!;
-    expect(olx).toMatchObject({ installments: 10, paidBefore: 3, restantes: 7, restanteCents: 23139 * 7 });
-    // A fatura de outubro mostra a 4ª parcela da OLX e a 1ª da Aliexpress
+    expect(olx).toMatchObject({ installments: 10, paidBefore: 3, restantes: 7, restanteCents: 18745 * 7 });
+    // A fatura de outubro mostra a 4ª parcela da Loja Exemplo e a 1ª da Loja Online
     const out = await getStatement(ctx.db, USER_A, cartao, "2026-10", "2026-10-15");
     expect(out.itens.filter((i) => i.tipo === "parcela").map((i) => i.parcela).sort()).toEqual(["1/2", "4/10"]);
     // Compra antiga parcelada não entra no gasto de outubro (data da compra desconhecida); a nova entra
     const mes = await monthSummary(ctx.db, USER_A, "2026-10");
-    expect(mes.despesasCents).toBe(10000 + 10396 * 2 + 2126 * 2 + 11488 + 402 + 12460);
+    // Parceladas contam pela parcela do mês de vencimento (a fatura de outubro vence em novembro)
+    expect(mes.despesasCents).toBe(10000 + 1750 * 2 + 5290 + 402 + 8820);
   });
 
   it("importar o mesmo arquivo de novo não duplica nada", async () => {
@@ -111,7 +112,7 @@ describe("importação", () => {
   });
 
   it("fatura do mês seguinte reconhece o parcelamento já cadastrado", async () => {
-    const proxima = ["FATURA 05 DEZ 2026", "Período vigente: 29 OUT a 28 NOV", "Nu Pagamentos S.A.", "TRANSAÇÕES | DE 29 OUT A 28 NOV", "29 OUT | •••• 8594 | Zp *Loja Exemplo - Parcela 5/10 | R$ 231,39"];
+    const proxima = ["FATURA 05 DEZ 2026", "Período vigente: 29 OUT a 28 NOV", "Nu Pagamentos S.A.", "TRANSAÇÕES | DE 29 OUT A 28 NOV", "29 OUT | •••• 0000 | Zp *Loja Exemplo - Parcela 5/10 | R$ 187,45"];
     const r = await prepararRevisao(ctx.db, USER_A, lerFaturaNubank(proxima));
     expect(r.linhas[0]!.duplicada?.motivo).toBe("parcelamento_existente");
   });
@@ -121,22 +122,23 @@ describe("importação", () => {
     expect(r.accountId).toBe(vr);
     const credito = r.linhas.find((l) => l.kind === "receita")!;
     expect(credito.categoryId).toBeNull(); // não sugere categoria de despesa para crédito
-    await confirmarImportacao(ctx.db, USER_A, confirmar(r, { ajustarSaldoCents: 89083 }));
+    await confirmarImportacao(ctx.db, USER_A, confirmar(r, { ajustarSaldoCents: 64027 }));
     const saldoVr = (await listAccounts(ctx.db, USER_A)).find((a) => a.id === vr)!.balanceCents;
-    expect(saldoVr).toBe(89083);
+    expect(saldoVr).toBe(64027);
   });
 
   it("extrato do banco: pagamento da fatura vira transferência para o cartão (não é gasto)", async () => {
     const ofx = `<OFX><BANKTRANLIST>
-<STMTTRN><DTPOSTED>20261105<TRNAMT>-721.37<FITID>B1<MEMO>PAGAMENTO FATURA NUBANK</STMTTRN>
-<STMTTRN><DTPOSTED>20261103<TRNAMT>3800.00<FITID>B2<MEMO>SALARIO</STMTTRN>
+<STMTTRN><DTPOSTED>20261105<TRNAMT>-561.70<FITID>B1<MEMO>PAGAMENTO FATURA NUBANK</STMTTRN>
+<STMTTRN><DTPOSTED>20261103<TRNAMT>4100.00<FITID>B2<MEMO>SALARIO</STMTTRN>
 </BANKTRANLIST></OFX>`;
     const r = await prepararRevisao(ctx.db, USER_A, lerOfx(ofx), corrente);
     const pag = r.linhas.find((l) => l.tipo === "pagamento_fatura")!;
     expect(pag.contraparteId).toBe(cartao);
     await confirmarImportacao(ctx.db, USER_A, confirmar(r));
     const nov = await monthSummary(ctx.db, USER_A, "2026-11");
-    expect(nov).toMatchObject({ despesasCents: 0, receitasCents: 380000, transferidoCents: 72137 });
+    // Pagar a fatura não é gasto: em novembro só entram as parcelas da fatura que vence nele
+    expect(nov).toMatchObject({ despesasCents: nov.parcelasCents, receitasCents: 410000, transferidoCents: 56170 });
     const card = (await listCards(ctx.db, USER_A)).find((x) => x.id === cartao)!;
     expect(card.dividaCents).toBeGreaterThan(0);
   });

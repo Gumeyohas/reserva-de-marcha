@@ -13,7 +13,7 @@ describe("summarizeBalances", () => {
       { type: "corrente", balanceCents: 300000 },
       { type: "salario", balanceCents: 5000 },
       { type: "poupanca", balanceCents: 10000 },
-      { type: "vale_refeicao", balanceCents: 89083 },
+      { type: "vale_refeicao", balanceCents: 64027 },
       { type: "vale_transporte", balanceCents: 21000 },
       { type: "auxilio_saude", balanceCents: 0 },
       { type: "cartao_credito", balanceCents: -112040 },
@@ -21,7 +21,7 @@ describe("summarizeBalances", () => {
       { type: "corrente", balanceCents: 99999, archived: true },
     ]);
     expect(s.livreCents).toBe(315000);
-    expect(s.beneficiosCents).toEqual({ vale_refeicao: 89083, vale_transporte: 21000, auxilio_saude: 0 });
+    expect(s.beneficiosCents).toEqual({ vale_refeicao: 64027, vale_transporte: 21000, auxilio_saude: 0 });
     expect(s.cartaoDevedorCents).toBe(112040);
     expect(s.investidoCents).toBe(500000);
   });
@@ -42,11 +42,11 @@ describe("validação de conta", () => {
       name: "Cartão",
       institutionId: inst,
       type: "cartao_credito",
-      creditLimit: "12.100,00",
+      creditLimit: "10.000,00",
       closingDay: "28",
       dueDay: "5",
     });
-    expect(r.creditLimit).toBe(1210000);
+    expect(r.creditLimit).toBe(1000000);
     expect(r.openingBalance).toBe(0);
   });
 });
@@ -65,10 +65,10 @@ describe("repositório de contas", () => {
 
   it("cria conta e calcula o resumo só com dinheiro livre", async () => {
     await createAccount(ctx.db, USER_A, accountInput.parse({ name: "Corrente", institutionId: instA, type: "corrente", openingBalance: "1.000,00" }));
-    await createAccount(ctx.db, USER_A, accountInput.parse({ name: "VR", institutionId: instA, type: "vale_refeicao", openingBalance: "890,83" }));
+    await createAccount(ctx.db, USER_A, accountInput.parse({ name: "VR", institutionId: instA, type: "vale_refeicao", openingBalance: "640,27" }));
     const s = await getBalanceSummary(ctx.db, USER_A);
     expect(s.livreCents).toBe(100000);
-    expect(s.beneficiosCents.vale_refeicao).toBe(89083);
+    expect(s.beneficiosCents.vale_refeicao).toBe(64027);
   });
 
   it("impede nome duplicado", async () => {

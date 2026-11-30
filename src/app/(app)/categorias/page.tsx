@@ -3,7 +3,7 @@ import { db } from "@/db/client";
 import type { Category } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { listCategoryTree } from "@/server/categories";
-import { alternarArquivada, alternarEssencial } from "./actions";
+import { alternarArquivada, alternarEssencial, definirClasse } from "./actions";
 import { NewCategoryForm, RenameForm } from "./CategoryForms";
 
 export const metadata: Metadata = { title: "Categorias" };
@@ -14,9 +14,33 @@ const KIND_LABEL = {
   investimento: "Investimentos",
 } as const;
 
+const CLASSES = [
+  ["", "Herdar da categoria mãe"],
+  ["obrigatorio", "Obrigatório (aluguel, contas)"],
+  ["essencial", "Essencial (mercado, saúde)"],
+  ["discricionario", "Livre (lazer, compras)"],
+  ["assinatura", "Assinatura"],
+] as const;
+
 function Acoes({ c }: { c: Category }) {
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap items-end gap-2">
+      {c.kind === "despesa" && (
+        <form action={definirClasse} className="flex items-end gap-2">
+          <input type="hidden" name="id" value={c.id} />
+          <label className="field">
+            Classe da despesa
+            <select name="classe" defaultValue={c.expenseClass ?? ""} className="input">
+              {CLASSES.map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button className="min-h-11 rounded-xl border border-line px-3 text-sm font-semibold">Salvar classe</button>
+        </form>
+      )}
       <form action={alternarEssencial}>
         <input type="hidden" name="id" value={c.id} />
         <input type="hidden" name="essential" value={String(!c.essential)} />
@@ -50,7 +74,7 @@ export default async function CategoriasPage() {
           Categorias
         </h1>
         <p className="text-sm text-muted">
-          Toque para renomear, criar subcategorias ou marcar o que é essencial.
+          Toque para renomear, criar subcategorias, marcar o que é essencial e definir a classe. Obrigatórios e assinaturas não gastam a verba de gastos livres.
         </p>
       </header>
 

@@ -40,6 +40,8 @@ export const accountType = pgEnum("account_type", [
   "terceiros",
 ]);
 
+export const expenseClass = pgEnum("expense_class", ["obrigatorio", "essencial", "discricionario", "assinatura"]);
+
 export const categoryKind = pgEnum("category_kind", ["despesa", "receita", "investimento"]);
 
 const timestamps = {
@@ -103,6 +105,8 @@ export const categories = pgTable(
     kind: categoryKind("kind").notNull().default("despesa"),
     // Despesa essencial entra no cálculo da reserva de emergência
     essential: boolean("essential").notNull().default(false),
+    /** Classe da despesa: obrigatório, essencial, discricionário ou assinatura cancelável. */
+    expenseClass: expenseClass("expense_class"),
     color: text("color").notNull().default("#5A6470"),
     icon: text("icon").notNull().default("tag"),
     sortOrder: integer("sort_order").notNull().default(0),
@@ -182,6 +186,8 @@ export const transactions = pgTable(
     importHash: text("import_hash"),
     importBatchId: uuid("import_batch_id"),
     /** Crédito de reembolso: aponta a despesa que ele compensa (não conta como receita). */
+    /** Receita extraordinária (venda de bem, 13º): não conta como renda do mês. */
+    extraordinary: boolean("extraordinary").notNull().default(false),
     reimbursesId: uuid("reimburses_id").references((): AnyPgColumn => transactions.id, { onDelete: "set null" }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     ...timestamps,
@@ -262,6 +268,10 @@ export const installmentPlans = pgTable(
     firstStatement: text("first_statement").notNull(),
     /** Parcelas já pagas antes de começar a usar o app. */
     paidBefore: smallint("paid_before").notNull().default(0),
+    /** Antecipação: fatura (fechamento) em que as parcelas restantes foram quitadas de uma vez. */
+    settledStatement: text("settled_statement"),
+    /** Desconto obtido na antecipação. */
+    settledDiscountCents: bigint("settled_discount_cents", { mode: "number" }).notNull().default(0),
     ...timestamps,
   },
   (t) => [
@@ -283,6 +293,10 @@ export const userSettings = pgTable("user_settings", {
   healthAllowanceCents: bigint("health_allowance_cents", { mode: "number" }),
   /** Meta mensal de poupança. */
   savingsGoalCents: bigint("savings_goal_cents", { mode: "number" }),
+  /** Verba fixa de gastos livres por fatura (o que dá para gastar no cartão até a fatura fechar). */
+  freeSpendingCents: bigint("free_spending_cents", { mode: "number" }),
+  /** Cartão onde os gastos livres costumam cair (a verba é projetada nele). */
+  freeSpendingCardId: uuid("free_spending_card_id"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -337,6 +351,7 @@ export const reimbursements = pgTable(
   (t) => [
     unique("reimbursements_expense").on(t.expenseId),
     index("reimbursements_user_idx").on(t.userId, t.status),
+    index("reimbursements_credit_idx").on(t.creditId),
     check("reimbursements_eligible", sql`${t.eligibleCents} > 0`),
     check("reimbursements_received", sql`${t.receivedCents} is null or ${t.receivedCents} >= 0`),
   ],
@@ -356,8 +371,165 @@ export const budgets = pgTable(
     limitCents: bigint("limit_cents", { mode: "number" }).notNull(),
     ...timestamps,
   },
-  (t) => [unique("budgets_user_category").on(t.userId, t.categoryId), check("budgets_limit", sql`${t.limitCents} > 0`)],
+  (t) => [unique("budgets_user_category").on(t.userId, t.categoryId), index("budgets_category_idx").on(t.categoryId), check("budgets_limit", sql`${t.limitCents} > 0`)],
 );
+
+// ---------------------------------------------------------------- v0.9: planejamento
+
+export const flowKind = pgEnum("flow_kind", ["despesa", "receita"]);
+export const certainty = pgEnum("certainty", ["certa", "provavel", "incerta"]);
+export const plannedStatus = pgEnum("planned_status", ["previsto", "confirmado", "realizado", "cancelado"]);
+export const reserveKind = pgEnum("reserve_kind", ["emergencia", "planejada"]);
+export const saleStatus = pgEnum("sale_status", ["a_receber", "recebida", "cancelada"]);
+
+/** Compromissos que se repetem todo mês (aluguel, gasolina, assinaturas, academia). */
+export const commitmentsTable = pgTable(
+  "commitments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull(),
+    description: text("description").notNull(),
+    kind: flowKind("kind").notNull().default("despesa"),
+    amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
+    /** Conta de onde sai (ou cartão onde é cobrado). */
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "restrict" }),
+    categoryId: uuid("category_id").references(() => categories.id, { onDelete: "set null" }),
+    /** Dia do mês (1–31) ou, com businessDay, o N-ésimo dia útil. */
+    dayOfMonth: smallint("day_of_month").notNull(),
+    businessDay: boolean("business_day").notNull().default(false),
+    /** Primeiro e último mês (AAAA-MM) em que acontece. */
+    startMonth: text("start_month").notNull(),
+    endMonth: text("end_month"),
+    active: boolean("active").notNull().default(true),
+    ...timestamps,
+  },
+  (t) => [
+    index("commitments_user_idx").on(t.userId),
+    index("commitments_account_idx").on(t.accountId),
+    index("commitments_category_idx").on(t.categoryId),
+    check("commitments_amount", sql`${t.amountCents} > 0`),
+    check("commitments_day", sql`${t.dayOfMonth} between 1 and 31`),
+  ],
+);
+
+/** Viagens, festas, Carnaval: orçamento próprio e itens previstos. */
+export const events = pgTable(
+  "events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull(),
+    name: text("name").notNull(),
+    startDate: date("start_date", { mode: "string" }).notNull(),
+    endDate: date("end_date", { mode: "string" }),
+    budgetCents: bigint("budget_cents", { mode: "number" }),
+    notes: text("notes"),
+    archived: boolean("archived").notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [index("events_user_idx").on(t.userId)],
+);
+
+/** Entradas e saídas previstas uma vez (13º, venda, itens de um evento). Valor nulo = ainda desconhecido. */
+export const plannedItems = pgTable(
+  "planned_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull(),
+    description: text("description").notNull(),
+    kind: flowKind("kind").notNull().default("despesa"),
+    amountCents: bigint("amount_cents", { mode: "number" }),
+    /** Quando o dinheiro sai ou entra (no cartão: a data da compra). */
+    date: date("date", { mode: "string" }).notNull(),
+    accountId: uuid("account_id").references(() => accounts.id, { onDelete: "set null" }),
+    installments: smallint("installments").notNull().default(1),
+    certainty: certainty("certainty").notNull().default("certa"),
+    status: plannedStatus("status").notNull().default("previsto"),
+    eventId: uuid("event_id").references(() => events.id, { onDelete: "cascade" }),
+    /** Pago por outra pessoa (ex.: a namorada): aparece no evento, fora do seu orçamento. */
+    paidBy: text("paid_by"),
+    /** Receita extraordinária que vai direto para a reserva. */
+    toReserve: boolean("to_reserve").notNull().default(false),
+    categoryId: uuid("category_id").references(() => categories.id, { onDelete: "set null" }),
+    notes: text("notes"),
+    ...timestamps,
+  },
+  (t) => [
+    index("planned_items_user_idx").on(t.userId, t.date),
+    index("planned_items_event_idx").on(t.eventId),
+    index("planned_items_account_idx").on(t.accountId),
+    index("planned_items_category_idx").on(t.categoryId),
+    check("planned_items_amount", sql`${t.amountCents} is null or ${t.amountCents} > 0`),
+    check("planned_items_installments", sql`${t.installments} between 1 and 48`),
+  ],
+);
+
+/** Reservas: uma classificação do dinheiro que já existe nas contas livres (não aumenta o patrimônio). */
+export const reserveBuckets = pgTable(
+  "reserve_buckets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull(),
+    name: text("name").notNull(),
+    kind: reserveKind("kind").notNull().default("emergencia"),
+    targetCents: bigint("target_cents", { mode: "number" }),
+    archived: boolean("archived").notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [unique("reserve_buckets_user_name").on(t.userId, t.name)],
+);
+
+/** Guardar (+) ou usar (−) a reserva, sempre com motivo. */
+export const reserveMoves = pgTable(
+  "reserve_moves",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull(),
+    bucketId: uuid("bucket_id")
+      .notNull()
+      .references(() => reserveBuckets.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
+    reason: text("reason").notNull(),
+    ...timestamps,
+  },
+  (t) => [index("reserve_moves_bucket_idx").on(t.bucketId), index("reserve_moves_user_idx").on(t.userId), check("reserve_moves_amount", sql`${t.amountCents} <> 0`)],
+);
+
+/** Venda de um bem (ex.: relógio): não apaga a dívida da compra original. */
+export const assetSales = pgTable(
+  "asset_sales",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull(),
+    description: text("description").notNull(),
+    originalCents: bigint("original_cents", { mode: "number" }),
+    saleCents: bigint("sale_cents", { mode: "number" }).notNull(),
+    expectedDate: date("expected_date", { mode: "string" }),
+    status: saleStatus("status").notNull().default("a_receber"),
+    receivedDate: date("received_date", { mode: "string" }),
+    planId: uuid("plan_id").references(() => installmentPlans.id, { onDelete: "set null" }),
+    bucketId: uuid("bucket_id").references(() => reserveBuckets.id, { onDelete: "set null" }),
+    creditId: uuid("credit_id").references(() => transactions.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [
+    index("asset_sales_user_idx").on(t.userId),
+    index("asset_sales_plan_idx").on(t.planId),
+    index("asset_sales_bucket_idx").on(t.bucketId),
+    index("asset_sales_credit_idx").on(t.creditId),
+    check("asset_sales_amount", sql`${t.saleCents} > 0`),
+  ],
+);
+
+export type Commitment = typeof commitmentsTable.$inferSelect;
+export type PlannedItem = typeof plannedItems.$inferSelect;
+export type EventRow = typeof events.$inferSelect;
+export type ReserveBucket = typeof reserveBuckets.$inferSelect;
+export type AssetSale = typeof assetSales.$inferSelect;
+export type ExpenseClass = (typeof expenseClass.enumValues)[number];
+export type Certainty = (typeof certainty.enumValues)[number];
 
 export type Reimbursement = typeof reimbursements.$inferSelect;
 export type ReimbursementStatus = (typeof reimbursementStatus.enumValues)[number];

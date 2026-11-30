@@ -1,3 +1,4 @@
+import { isBusinessDay } from "./dates";
 /**
  * Ciclo do cartão de crédito (regras puras).
  *
@@ -57,13 +58,24 @@ export interface Plano {
   primeiraFatura: string;
   /** Parcelas pagas antes de o app existir (não entram em dívida nem em compromisso). */
   pagasAntes: number;
+  /** Antecipação: fatura em que as parcelas restantes foram quitadas de uma vez. */
+  quitadaEm?: string | null;
+  /** Desconto obtido na antecipação. */
+  descontoCents?: number;
 }
 
 /** Parcelas que ainda contam no app, com a fatura de cada uma. */
-export function cronograma(p: Plano): { numero: number; fatura: string; valorCents: number }[] {
-  return dividirParcelas(p.totalCents, p.parcelas)
+export function cronograma(p: Plano): { numero: number; fatura: string; valorCents: number; antecipadas?: number }[] {
+  const todas = dividirParcelas(p.totalCents, p.parcelas)
     .map((valorCents, i) => ({ numero: i + 1, fatura: somarMeses(p.primeiraFatura, i), valorCents }))
     .filter((x) => x.numero > p.pagasAntes);
+  if (!p.quitadaEm) return todas;
+  // Antecipação: as parcelas depois da fatura escolhida entram nela de uma vez (com desconto)
+  const ate = todas.filter((x) => x.fatura < p.quitadaEm!);
+  const resto = todas.filter((x) => x.fatura >= p.quitadaEm!);
+  if (resto.length === 0) return ate;
+  const soma = resto.reduce((s, x) => s + x.valorCents, 0) - (p.descontoCents ?? 0);
+  return [...ate, { numero: resto[0]!.numero, fatura: p.quitadaEm, valorCents: Math.max(0, soma), antecipadas: resto.length }];
 }
 
 /** Valor que ainda será cobrado (o que vira dívida do cartão quando o plano é registrado). */
@@ -71,11 +83,30 @@ export function restanteCents(p: Plano): number {
   return cronograma(p).reduce((s, x) => s + x.valorCents, 0);
 }
 
-export type SituacaoFatura = "aberta" | "fechada" | "paga" | "vencida" | "futura";
+export type SituacaoFatura = "aberta" | "fechada" | "parcial" | "paga" | "vencida" | "futura";
 
 export function situacaoFatura(o: { hoje: string; fechamento: string; vencimento: string; totalCents: number; pagoCents: number; fechamentoAnterior: string }): SituacaoFatura {
   if (o.hoje < o.fechamentoAnterior) return "futura";
   if (o.hoje < o.fechamento) return "aberta";
   if (o.totalCents <= 0 || o.pagoCents >= o.totalCents) return "paga";
-  return o.hoje > o.vencimento ? "vencida" : "fechada";
+  // Vencimento em fim de semana ou feriado pode ser pago no próximo dia útil
+  if (o.hoje > vencimentoUtil(o.vencimento)) return "vencida";
+  return o.pagoCents > 0 ? "parcial" : "fechada";
+}
+
+/** Data em que a fatura pode ser paga sem atraso: o vencimento, ou o próximo dia útil. */
+export function vencimentoUtil(vencimento: string): string {
+  let d = vencimento;
+  while (!isBusinessDay(d)) d = new Date(Date.parse(d) + 864e5).toISOString().slice(0, 10);
+  return d;
+}
+
+/** Mês (AAAA-MM) em que a fatura vence — é assim que o banco chama a fatura ("fatura de dezembro"). */
+export function mesDeVencimento(fatura: string, diaFechamento: number, diaVencimento: number): string {
+  return dataVencimento(fatura, diaFechamento, diaVencimento).slice(0, 7);
+}
+
+/** Fatura (mês de fechamento) que vence no mês `mesVenc`. */
+export function faturaQueVenceEm(mesVenc: string, diaFechamento: number, diaVencimento: number): string {
+  return diaVencimento > diaFechamento ? mesVenc : somarMeses(mesVenc, -1);
 }

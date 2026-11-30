@@ -11,7 +11,9 @@ import { listReimbursements } from "@/server/benefits";
 import { listBudgets } from "@/server/budget";
 import { faturaAberta, getStatement, listCards } from "@/server/cards";
 import { listTransactions, monthSummary } from "@/server/transactions";
+import { projetar } from "@/server/projection";
 import { getClima } from "@/server/weather";
+import { mesCurto } from "@/components/plano";
 import { LinhaLancamento } from "../movimentacoes/LinhaLancamento";
 
 export const metadata: Metadata = { title: "Início" };
@@ -29,7 +31,7 @@ export default async function InicioPage({ searchParams }: { searchParams: Promi
   const user = await requireUser();
   const hoje = todayISO();
   const mesAtual = hoje.slice(0, 7);
-  const [resumo, contas, clima, mes, cartoes, reembolsos, limites, recentes] = await Promise.all([
+  const [resumo, contas, clima, mes, cartoes, reembolsos, limites, recentes, plano] = await Promise.all([
     getBalanceSummary(db, user.id),
     listAccounts(db, user.id),
     getClima(),
@@ -38,6 +40,7 @@ export default async function InicioPage({ searchParams }: { searchParams: Promi
     listReimbursements(db, user.id),
     listBudgets(db, user.id),
     listTransactions(db, user.id, { mes: mesAtual }),
+    projetar(db, user.id, { hoje, meses: 12 }),
   ]);
   const faturas = await Promise.all(cartoes.map((c) => getStatement(db, user.id, c.id, faturaAberta(c, hoje), hoje).then((f) => ({ c, f }))));
   const salario = nextPayday(hoje);
@@ -94,7 +97,9 @@ export default async function InicioPage({ searchParams }: { searchParams: Promi
             <div className="flex flex-col gap-1.5">
               <span className="text-sm text-hero-muted">Dinheiro livre em conta</span>
               <span className="text-4xl font-extrabold tracking-tight lg:text-5xl">{formatBRL(resumo.livreCents)}</span>
-              <span className="text-sm font-semibold text-mint">Benefícios e cartões ficam fora deste valor</span>
+              <span className="text-sm font-semibold text-mint">
+                {plano.reservaHojeCents > 0 ? `${formatBRL(plano.disponivelHojeCents)} livres de verdade, fora a reserva de ${formatBRL(plano.reservaHojeCents)}` : "Benefícios e cartões ficam fora deste valor"}
+              </span>
             </div>
             <div className="-mb-1 -mr-2 shrink-0">
               <span className="lg:hidden">
@@ -162,6 +167,49 @@ export default async function InicioPage({ searchParams }: { searchParams: Promi
           </div>
         </section>
       </div>
+
+      {(plano.faltaCaixa || plano.tocaReserva) && (
+        <Link href="/planejamento" className="pop flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-warn-soft px-4 py-3 text-sm text-warn-text">
+          {plano.faltaCaixa ? (
+            <span>
+              <strong>Falta de caixa em {formatShortDate(plano.faltaCaixa.data)}</strong>: o saldo previsto fica em {formatBRL(plano.faltaCaixa.valorCents)}.
+            </span>
+          ) : (
+            <span>
+              <strong>Em {formatShortDate(plano.tocaReserva!.data)} o saldo encosta na reserva</strong> ({formatBRL(plano.tocaReserva!.valorCents)} em conta).
+            </span>
+          )}
+          <span className="ml-auto font-bold">Ver planejamento</span>
+        </Link>
+      )}
+
+      <section aria-label="Planejamento em uma olhada" className="rise card grid grid-cols-2 gap-x-4 gap-y-5 p-5 [animation-delay:120ms] lg:grid-cols-5">
+        <Link href="/planejamento" className="flex flex-col gap-0.5">
+          <span className="hint">Ainda pode gastar no cartão</span>
+          <span className="text-xl font-extrabold tracking-tight">{plano.verba.fixoCents ? formatBRL(plano.verba.restanteCents) : "Definir verba"}</span>
+          <span className="hint">{plano.verba.fechaEm ? `até ${formatShortDate(plano.verba.fechaEm)}` : "gastos livres até a fatura fechar"}</span>
+        </Link>
+        <Link href="/reserva" className="flex flex-col gap-0.5">
+          <span className="hint">Reserva</span>
+          <span className="text-xl font-extrabold tracking-tight">{formatBRL(plano.reservaHojeCents)}</span>
+          <span className="hint">{plano.autonomiaMeses !== null ? `${plano.autonomiaMeses.toFixed(1).replace(".", ",")} meses de autonomia` : "autonomia a calcular"}</span>
+        </Link>
+        <Link href="/planejamento" className="flex flex-col gap-0.5">
+          <span className="hint">Mês mais apertado</span>
+          <span className={`text-xl font-extrabold tracking-tight ${plano.maisApertado && plano.maisApertado.sobraCents < 0 ? "text-warn-text" : ""}`}>{plano.maisApertado ? formatBRL(plano.maisApertado.sobraCents) : "—"}</span>
+          <span className="hint">{plano.maisApertado ? `sobra em ${mesCurto(plano.maisApertado.mes)}` : ""}</span>
+        </Link>
+        <Link href="/cartoes" className="flex flex-col gap-0.5">
+          <span className="hint">Próximo vencimento</span>
+          <span className="text-xl font-extrabold tracking-tight">{plano.proximoVencimento ? formatBRL(plano.proximoVencimento.valorCents) : "Nenhum"}</span>
+          <span className="hint">{plano.proximoVencimento ? `${plano.proximoVencimento.cartao}, ${formatShortDate(plano.proximoVencimento.vencimento)}` : ""}</span>
+        </Link>
+        <Link href="/cartoes" className="flex flex-col gap-0.5">
+          <span className="hint">Fim das parcelas</span>
+          <span className="text-xl font-extrabold tracking-tight">{plano.ultimaParcela ? mesCurto(plano.ultimaParcela) : "Sem parcelas"}</span>
+          <span className="hint">menor saldo: {formatBRL(plano.menorSaldo.valorCents)} em {formatShortDate(plano.menorSaldo.data)}</span>
+        </Link>
+      </section>
 
       {semContas ? (
         <Link href="/contas" className="card border-dashed p-5 text-sm">

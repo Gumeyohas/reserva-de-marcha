@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { and, asc, eq } from "drizzle-orm";
-import { categories, type Category } from "@/db/schema";
+import { categories, type Category, type ExpenseClass } from "@/db/schema";
 import type { DB } from "@/db/types";
 import type { CategoryInput } from "@/lib/validation";
 import { audit } from "./audit";
@@ -104,4 +104,14 @@ export async function setCategoryEssential(db: DB, userId: string, id: string, e
     .set({ essential, updatedAt: new Date() })
     .where(and(eq(categories.id, id), eq(categories.userId, userId)));
   await audit(db, userId, "update", "category", id, { essential });
+}
+
+/** Classe da despesa: obrigatório, essencial, discricionário ou assinatura (vazio herda da categoria mãe). */
+export async function setCategoryClass(db: DB, userId: string, id: string, expenseClass: ExpenseClass | null) {
+  await getOwned(db, userId, id);
+  await db
+    .update(categories)
+    .set({ expenseClass, updatedAt: new Date() })
+    .where(and(eq(categories.id, id), eq(categories.userId, userId)));
+  await audit(db, userId, "update", "category", id, { expenseClass });
 }

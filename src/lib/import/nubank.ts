@@ -2,7 +2,7 @@ import { iso, MESES_CURTOS, valorBR, type ArquivoLido, type LinhaImportada } fro
 
 /**
  * Fatura do cartão Nubank em PDF. Recebe as linhas do PDF com as colunas separadas por " | ".
- * Ex.: "28 SET | •••• 0835 | Sympla*Agencia Levels - Parcela 2/3 | R$ 400,40"
+ * Ex.: "28 SET | •••• 0000 | Ingressos Exemplo - Parcela 2/3 | R$ 150,00"
  */
 export function ehFaturaNubank(linhas: string[]): boolean {
   const texto = linhas.join("\n");

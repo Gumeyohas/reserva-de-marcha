@@ -185,12 +185,12 @@ describe("editar conta: saldo de hoje", () => {
     const inst = (await listInstitutions(ctx.db, U))[0]!.id;
     const vr = await createAccount(ctx.db, U, accountInput.parse({ name: "Vale Refeição", institutionId: inst, type: "vale_refeicao" }));
     await createTransaction(ctx.db, U, transactionInput.parse({ kind: "despesa", accountId: vr.id, amount: "42,00", description: "Almoço", date: "2026-11-10" }));
-    await updateAccount(ctx.db, U, { id: vr.id, name: "VR Pluxee", balance: 89083, creditLimit: null, closingDay: null, dueDay: null });
+    await updateAccount(ctx.db, U, { id: vr.id, name: "VR Pluxee", balance: 64027, creditLimit: null, closingDay: null, dueDay: null });
     const c = (await listAccounts(ctx.db, U)).find((a) => a.id === vr.id)!;
-    expect(c).toMatchObject({ name: "VR Pluxee", balanceCents: 89083, openingBalanceCents: 89083 + 4200 });
+    expect(c).toMatchObject({ name: "VR Pluxee", balanceCents: 64027, openingBalanceCents: 64027 + 4200 });
     // sem saldo: só renomeia
     await updateAccount(ctx.db, U, { id: vr.id, name: "VR", balance: null, creditLimit: null, closingDay: null, dueDay: null });
-    expect((await listAccounts(ctx.db, U)).find((a) => a.id === vr.id)!.balanceCents).toBe(89083);
+    expect((await listAccounts(ctx.db, U)).find((a) => a.id === vr.id)!.balanceCents).toBe(64027);
     await expect(updateAccount(ctx.db, USER_B, { id: vr.id, name: "x", balance: 1, creditLimit: null, closingDay: null, dueDay: null })).rejects.toThrow(DomainError);
     await ctx.close();
   });
@@ -219,11 +219,33 @@ describe("conta de outra pessoa e dívida do cartão", () => {
     const ctx = await createTestDb();
     await seedUser(ctx.db, U);
     const inst = (await listInstitutions(ctx.db, U))[0]!.id;
-    const card = await createAccount(ctx.db, U, accountInput.parse({ name: "Cartão", institutionId: inst, type: "cartao_credito", openingBalance: "1.562,29", closingDay: "25", dueDay: "10" }));
-    expect((await getBalanceSummary(ctx.db, U)).cartaoDevedorCents).toBe(156229);
+    const card = await createAccount(ctx.db, U, accountInput.parse({ name: "Cartão", institutionId: inst, type: "cartao_credito", openingBalance: "1.250,00", closingDay: "25", dueDay: "10" }));
+    expect((await getBalanceSummary(ctx.db, U)).cartaoDevedorCents).toBe(125000);
     await createTransaction(ctx.db, U, transactionInput.parse({ kind: "despesa", accountId: card.id, amount: "100,00", description: "Compra", date: "2026-11-10" }));
     await updateAccount(ctx.db, U, { id: card.id, name: "Cartão", balance: 200000, creditLimit: null, closingDay: 25, dueDay: 10 });
     expect((await listAccounts(ctx.db, U))[0]!.balanceCents).toBe(-200000);
+    await ctx.close();
+  });
+});
+
+describe("saldo conferido", () => {
+  it("lançamento anterior ao saldo de hoje não mexe no saldo; de hoje em diante, mexe", async () => {
+    const { updateAccount } = await import("@/server/accounts");
+    const U = "00000000-0000-4000-8000-0000000000c4";
+    const ctx = await createTestDb();
+    await seedUser(ctx.db, U);
+    const inst = (await listInstitutions(ctx.db, U))[0]!.id;
+    const c = await createAccount(ctx.db, U, accountInput.parse({ name: "Conta", institutionId: inst, type: "corrente", openingBalance: "1.000,00", openingDate: "2026-11-26" }));
+    const saldo = async () => (await listAccounts(ctx.db, U)).find((a) => a.id === c.id)!.balanceCents;
+    const antiga = await createTransaction(ctx.db, U, transactionInput.parse({ kind: "receita", accountId: c.id, amount: "250,00", description: "Venda já no saldo", date: "2026-11-20" }));
+    expect(await saldo()).toBe(100000);
+    await createTransaction(ctx.db, U, transactionInput.parse({ kind: "despesa", accountId: c.id, amount: "40,00", description: "Hoje", date: "2026-11-26" }));
+    expect(await saldo()).toBe(96000);
+    await deleteTransaction(ctx.db, U, antiga.id);
+    expect(await saldo()).toBe(96000);
+    // Editar o saldo de hoje continua batendo
+    await updateAccount(ctx.db, U, { id: c.id, name: "Conta", balance: 50000, creditLimit: null, closingDay: null, dueDay: null });
+    expect(await saldo()).toBe(50000);
     await ctx.close();
   });
 });

@@ -47,7 +47,7 @@ try {
     await page.click("button:has-text('Adicionar conta')");
     await page.getByText("Conta criada").waitFor();
   }
-  await conta("Cartão Nubank", "Nubank", "cartao_credito", { closingDay: "29", dueDay: "5", creditLimit: "12.100,00" });
+  await conta("Cartão Nubank", "Nubank", "cartao_credito", { closingDay: "29", dueDay: "5", creditLimit: "10.000,00" });
   await conta("VR", "Pluxee", "vale_refeicao");
   await conta("Bradesco", "Bradesco", "corrente", { openingBalance: "2.000,00" });
   ok("contas criadas pela tela");
@@ -90,12 +90,12 @@ try {
   await page.setInputFiles("input[name=arquivo]", PLUXEE);
   await page.click("button:has-text('Ler arquivo')");
   await page.getByText("Extrato Pluxee (VR)").waitFor({ timeout: 20000 });
-  await page.getByText(/Deixar o saldo igual ao do extrato \(R\$ 890,83\)/).waitFor();
+  await page.getByText(/Deixar o saldo igual ao do extrato \(R\$ 640,27\)/).waitFor();
   await page.locator("button", { hasText: /^Importar 2/ }).click();
   await page.getByText("Importação concluída").waitFor({ timeout: 20000 });
   await ir("/contas");
-  await page.locator("li", { hasText: "VR" }).getByText("R$ 890,83").waitFor();
-  ok("extrato Pluxee importado e saldo do VR igual ao do extrato (R$ 890,83)");
+  await page.locator("li", { hasText: "VR" }).getByText("R$ 640,27").waitFor();
+  ok("extrato Pluxee importado e saldo do VR igual ao do extrato (R$ 640,27)");
 
   // Fatura no app mostra as parcelas
   await ir("/cartoes");

@@ -13,13 +13,21 @@ export const getSettings = cache(async function getSettings(db: DB, userId: stri
     netIncomeCents: s?.netIncomeCents ?? null,
     healthAllowanceCents: s?.healthAllowanceCents ?? PADRAO.healthAllowanceCents,
     savingsGoalCents: s?.savingsGoalCents ?? PADRAO.savingsGoalCents,
+    freeSpendingCents: s?.freeSpendingCents ?? null,
+    freeSpendingCardId: s?.freeSpendingCardId ?? null,
   };
 });
 
 export async function setSettings(
   db: DB,
   userId: string,
-  v: Partial<{ netIncomeCents: number | null; healthAllowanceCents: number | null; savingsGoalCents: number | null }>,
+  v: Partial<{
+    netIncomeCents: number | null;
+    healthAllowanceCents: number | null;
+    savingsGoalCents: number | null;
+    freeSpendingCents: number | null;
+    freeSpendingCardId: string | null;
+  }>,
 ) {
   await db
     .insert(userSettings)

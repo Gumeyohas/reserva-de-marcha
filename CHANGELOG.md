@@ -2,6 +2,57 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.9.0] — 2026-11-30
+
+### Novo
+- **Planejamento** (tela nova): sobra de cada um dos próximos 12 meses pelo mês em que cada conta **vence**,
+  com o detalhe de cada fatura (lançado, parcelas, compromissos, previstos e verba). Saldo dia a dia com o
+  **menor saldo**, o dia em que o dinheiro encosta na reserva e o primeiro dia sem caixa. Cenários
+  **conservador, provável e otimista** pelo grau de certeza de cada entrada.
+- **Verba de gastos livres no cartão**: um valor fixo por fatura e o cartão. Mostra quanto **ainda pode gastar
+  até a fatura fechar** (Planejamento e Início) e entra inteira nas faturas futuras. Não gastam a verba:
+  despesas das classes obrigatório e assinatura, compromissos cadastrados e parcelas de compras antigas.
+  Sugestão automática: a menor sobra dos próximos 6 meses sem a verba, arredondada para baixo.
+- **Compromissos recorrentes** (dia do mês ou N-ésimo dia útil, em conta ou cartão, com início e fim).
+  Encerrar uma assinatura tira só as cobranças futuras.
+- **Entradas e saídas previstas** com grau de certeza (certa, provável, incerta), parcelas, valor desconhecido
+  e opção de ir direto para a reserva.
+- **Simulador**: compara à vista e parcelado (com juros, se houver) sem gravar nada: parcela, faturas, uso
+  extra da reserva, menor saldo, limite depois e sobra mês a mês. Recomenda pela estratégia (cabe no limite →
+  menos reserva → menos juros → mais parcelas sem juros; desejo que usa a reserva → adiar). "Registrar" grava
+  a opção escolhida.
+- **Eventos**: itens com quem paga, valor a definir, simulação de R$ 1, 2, 3 ou 5 mil, confirmar, pagar e
+  cancelar; totais previsto, confirmado, pago e pago por outras pessoas.
+- **Reserva protegida**: reservas com meta, guardar e usar sempre com motivo, histórico, autonomia em meses e
+  quanto falta para recompor. O "livre de verdade" desconta a reserva.
+- **Venda de bens**: a receber, recebida (receita extraordinária, fora da renda do mês, podendo ir para a
+  reserva) ou cancelada; ganho ou perda e as parcelas que ainda restam da compra original.
+- **Classe da despesa** nas categorias: obrigatório, essencial, livre ou assinatura (a subcategoria herda da mãe).
+- **Antecipar parcelas** em Cartões, com desconto.
+- **Aviso de limite** na compra parcelada: o cartão prende o total, não só a parcela.
+- **Início** responde: quanto ainda pode gastar no cartão, reserva e autonomia, mês mais apertado, próximo
+  vencimento, fim das parcelas, menor saldo e alertas de falta de caixa ou de uso da reserva.
+- **Exportar dados** em Ajustes: backup completo em JSON (restaurável com `npm run db:restaurar` num banco
+  vazio) e lançamentos em CSV.
+
+### Mudou
+- Faturas são nomeadas pelo **mês de vencimento** ("Fatura de dezembro" vence em 05/12). Vencimento em fim de
+  semana ou feriado passa para o próximo dia útil; a fatura só fica "vencida" depois disso. Nova situação
+  "Paga em parte".
+- Orçamento e resumo do mês contam a compra parcelada **pela parcela** da fatura que vence no mês, e não pelo
+  total na data da compra. Receitas extraordinárias ficam fora das receitas do mês.
+- Lançamento com data anterior ao saldo conferido da conta não altera mais o saldo de hoje (é compensado no
+  saldo inicial).
+- Menu: Planejamento, Simulador, Reserva e Eventos. No celular, a barra de baixo tem "Planejar"; Benefícios foi
+  para "Mais".
+- Testes e documentação usam apenas dados fictícios.
+
+### Banco
+- Migração 0008: tabelas `commitments`, `events`, `planned_items`, `reserve_buckets`, `reserve_moves` e
+  `asset_sales` (com RLS); `categories.expense_class`, `transactions.extraordinary`,
+  `installment_plans.settled_statement` e `settled_discount_cents`, `user_settings.free_spending_cents` e
+  `free_spending_card_id`; índices nas chaves estrangeiras apontadas pelo Supabase.
+
 ## [0.8.0] — 2026-11-22
 
 ### Novo
@@ -14,7 +65,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 - **CSV do cartão Nubank**: "Pagamento recebido" agora é pagamento da fatura (vem desmarcado), não receita;
   parcelas ("- Parcela 6/10", "Pix no Crédito … - 2/2") viram parcelamento na fatura certa; "Limite convertido em
   saldo" vem desmarcado com explicação.
-- Cartão: o valor devido é digitado positivo (ex.: 1.562,29) e vira dívida. Antes, positivo virava crédito.
+- Cartão: o valor devido é digitado positivo (ex.: 1.250,00) e vira dívida. Antes, positivo virava crédito.
 
 ### Banco
 - Migração 0007: novo valor `terceiros` no tipo de conta.
@@ -77,7 +128,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 - Conta detectada pelo arquivo (fatura → cartão Nubank; Pluxee → VR).
 - **Tela de conferência** antes de gravar: marcar/desmarcar, categoria sugerida (aprendida ou por palavra-chave), conta de origem/destino das transferências.
 - **Duplicatas:** cada lançamento tem uma impressão digital; reimportar o mesmo arquivo não duplica. Lançamentos feitos à mão com mesmo valor e data próxima aparecem desmarcados.
-- **Parcelas da fatura viram parcelamentos** (ex.: OLX 4/10 → 3 parcelas já pagas antes do app). A fatura seguinte reconhece o parcelamento já cadastrado.
+- **Parcelas da fatura viram parcelamentos** (ex.: uma compra em 4/10 → 3 parcelas já pagas antes do app). A fatura seguinte reconhece o parcelamento já cadastrado.
 - Pagamento de fatura no extrato do banco vira **transferência para o cartão** (não é gasto); na fatura, vem desmarcado para não contar duas vezes.
 - IOF vai para "Juros e tarifas"; estornos abatem a fatura; crédito com juros (limite convertido em saldo) vem desmarcado para decisão.
 - Conferência da soma lida com o total da fatura; aviso se não bater.

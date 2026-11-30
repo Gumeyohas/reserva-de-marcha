@@ -8,7 +8,7 @@ import { somarMeses } from "@/lib/card";
 import { formatShortDate, todayISO } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { faturaAberta, getStatement, listCards, listSubscriptions } from "@/server/cards";
-import { nomeFatura, SITUACAO } from "../ui";
+import { nomeFaturaDoCartao, SITUACAO } from "../ui";
 
 export const metadata: Metadata = { title: "Fatura" };
 
@@ -46,7 +46,7 @@ export default async function FaturaPage({ params, searchParams }: { params: Pro
           <Seta d="M15 18l-6-6 6-6" />
         </Link>
         <span className="text-[15px] font-bold first-letter:uppercase">
-          {nomeFatura(mes)}
+          Fatura de {nomeFaturaDoCartao(card, mes)}
           {mes === aberta && <span className="ml-1 text-xs font-semibold text-accent">· atual</span>}
         </span>
         <Link href={`/cartoes/${id}?fatura=${somarMeses(mes, 1)}`} aria-label="Próxima fatura" className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-surface-2">
@@ -77,7 +77,7 @@ export default async function FaturaPage({ params, searchParams }: { params: Pro
 
       <div className="grid grid-cols-2 gap-2">
         <Link
-          href={`/movimentacoes/nova?tipo=transferencia&para=${id}${falta ? `&valor=${(falta / 100).toFixed(2).replace(".", ",")}` : ""}&desc=${encodeURIComponent(`Pagamento fatura ${card.name} ${nomeFatura(mes)}`)}`}
+          href={`/movimentacoes/nova?tipo=transferencia&para=${id}${falta ? `&valor=${(falta / 100).toFixed(2).replace(".", ",")}` : ""}&desc=${encodeURIComponent(`Pagamento fatura ${card.name} $Fatura de {nomeFaturaDoCartao(card, mes)}`)}`}
           className="flex min-h-12 items-center justify-center rounded-xl bg-accent px-3 text-center text-sm font-bold text-white dark:text-ink"
         >
           Registrar pagamento

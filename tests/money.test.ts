@@ -5,13 +5,13 @@ describe("parseBRL", () => {
   it.each([
     ["1.234,56", 123456],
     ["R$ 1.234,56", 123456],
-    ["4.243,84", 424384],
+    ["2.468,13", 246813],
     ["50", 5000],
     ["50,5", 5050],
     ["0,99", 99],
     ["1234.56", 123456],
     ["-23,00", -2300],
-    ["12.100", 1210000],
+    ["10.000", 1000000],
   ])("%s → %i centavos", (input, cents) => {
     expect(parseBRL(input)).toBe(cents);
   });
@@ -23,7 +23,7 @@ describe("parseBRL", () => {
 
 describe("formatBRL", () => {
   it("formata em reais", () => {
-    expect(formatBRL(424384)).toBe("R$ 4.243,84");
+    expect(formatBRL(246813)).toBe("R$ 2.468,13");
     expect(formatBRL(0)).toBe("R$ 0,00");
   });
 });

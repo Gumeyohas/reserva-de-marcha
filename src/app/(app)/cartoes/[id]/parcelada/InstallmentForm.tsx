@@ -14,7 +14,7 @@ function mesCurto(m: string) {
   return new Intl.DateTimeFormat("pt-BR", { month: "short", year: "2-digit", timeZone: "UTC" }).format(new Date(Date.UTC(y, mm - 1, 15))).replace(".", "");
 }
 
-export function InstallmentForm({ cardId, closingDay, faturaAtual, hoje, categorias }: { cardId: string; closingDay: number; faturaAtual: string; hoje: string; categorias: CategoriaOpcao[] }) {
+export function InstallmentForm({ cardId, closingDay, faturaAtual, hoje, categorias, disponivelCents = null }: { cardId: string; closingDay: number; faturaAtual: string; hoje: string; categorias: CategoriaOpcao[]; disponivelCents?: number | null }) {
   const [state, action, pending] = useActionState(criarParcelamento, null);
   const [modo, setModo] = useState<"total" | "parcela">("total");
   const [valor, setValor] = useState("");
@@ -80,7 +80,7 @@ export function InstallmentForm({ cardId, closingDay, faturaAtual, hoje, categor
       <label className={label}>
         Parcelas já pagas antes de usar o app
         <input type="number" min={0} max={47} value={pagasAntes ?? String(calc?.sugeridas ?? 0)} onChange={(e) => setPagasAntes(e.target.value)} className={input} />
-        <span className="text-xs font-normal text-muted">Para compras antigas, como a OLX 4/10: informe 3. Elas não entram na dívida nem nos compromissos.</span>
+        <span className="text-xs font-normal text-muted">Para compras antigas, como uma compra em 4/10: informe 3. Elas não entram na dívida nem nos compromissos.</span>
       </label>
 
       <label className={label}>
@@ -126,6 +126,12 @@ export function InstallmentForm({ cardId, closingDay, faturaAtual, hoje, categor
           </ul>
           {calc.lista.length > 12 && <span className="text-xs text-muted">+ {calc.lista.length - 12} parcelas</span>}
         </section>
+      )}
+
+      {calc && disponivelCents !== null && calc.lista.reduce((s, p) => s + p.valorCents, 0) > disponivelCents && (
+        <p role="alert" className="rounded-xl bg-warn-soft px-3 py-2 text-sm font-semibold text-warn-text">
+          Passa do limite disponível ({formatBRL(disponivelCents)}): o cartão prende o total da compra, não só a parcela.
+        </p>
       )}
 
       {state && !state.ok && (

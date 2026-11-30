@@ -33,7 +33,7 @@ export default async function ParceladaPage({ params }: { params: Promise<{ id: 
           <p className="text-sm text-muted">{card.name}</p>
         </div>
       </header>
-      <InstallmentForm cardId={id} closingDay={card.closingDay} faturaAtual={faturaAberta(card, hoje)} hoje={hoje} categorias={categorias} />
+      <InstallmentForm cardId={id} closingDay={card.closingDay} faturaAtual={faturaAberta(card, hoje)} hoje={hoje} categorias={categorias} disponivelCents={card.disponivelCents} />
     </div>
   );
 }

@@ -6,7 +6,8 @@ import { db } from "@/db/client";
 import { requireUser } from "@/lib/auth";
 import { faturaDaCompra } from "@/lib/card";
 import { firstError, formToObject, installmentInput, settingsInput } from "@/lib/validation";
-import { createInstallmentPlan, listCards, setNetIncome } from "@/server/cards";
+import { anteciparParcelas, createInstallmentPlan, listCards, setNetIncome } from "@/server/cards";
+import { parseBRL } from "@/lib/money";
 import { DomainError } from "@/server/errors";
 
 export type FormState = { ok: boolean; message: string } | null;
@@ -38,4 +39,24 @@ export async function salvarRenda(_prev: FormState, form: FormData): Promise<For
   revalidatePath("/cartoes");
   revalidatePath("/ajustes");
   return { ok: true, message: "Renda salva" };
+}
+
+/** Antecipar as parcelas restantes de um parcelamento numa fatura (com desconto, se houver). */
+export async function anteciparAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const planId = String(form.get("planId") ?? "");
+  const fatura = String(form.get("fatura") ?? "");
+  const bruto = String(form.get("desconto") ?? "").trim();
+  const desconto = bruto ? parseBRL(bruto) : 0;
+  if (desconto === null || desconto < 0) return { ok: false, message: "Desconto inválido" };
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(fatura)) return { ok: false, message: "Escolha a fatura" };
+  try {
+    await anteciparParcelas(db, user.id, planId, fatura, desconto);
+  } catch (err) {
+    if (err instanceof DomainError) return { ok: false, message: err.message };
+    console.error(err);
+    return { ok: false, message: "Não foi possível antecipar. Tente de novo." };
+  }
+  for (const p of ["/cartoes", "/inicio", "/planejamento", "/orcamento"]) revalidatePath(p, p === "/cartoes" ? "layout" : "page");
+  return { ok: true, message: "Parcelas antecipadas" };
 }

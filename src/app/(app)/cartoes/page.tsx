@@ -10,7 +10,10 @@ import {
   getStatement,
   listCards,
 } from "@/server/cards";
-import { nomeFatura, SITUACAO } from "./ui";
+import { FormAcao } from "@/components/FormAcao";
+import { somarMeses } from "@/lib/card";
+import { anteciparAction } from "./actions";
+import { nomeFatura, nomeFaturaDoCartao, SITUACAO } from "./ui";
 
 export const metadata: Metadata = { title: "Cartões" };
 
@@ -65,7 +68,7 @@ export default async function CartoesPage() {
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex flex-col gap-1">
                     <span className="text-sm text-hero-muted">
-                      {c.name} · fatura {nomeFatura(f.mes)}
+                      {c.name} · fatura de {nomeFaturaDoCartao(c, f.mes)}
                     </span>
                     <span className="text-3xl font-extrabold tracking-tight">
                       {formatBRL(f.totalCents)}
@@ -135,9 +138,9 @@ export default async function CartoesPage() {
               const alto = l.percentual !== null && l.percentual >= 30;
               return (
                 <li
-                  key={l.fatura}
+                  key={l.mes}
                   className="flex h-full flex-col items-center justify-end gap-1"
-                  aria-label={`${nomeFatura(l.fatura)}: ${formatBRL(l.parcelasCents)}`}
+                  aria-label={`${nomeFatura(l.mes)}: ${formatBRL(l.parcelasCents)}`}
                 >
                   <span
                     className={`text-[11px] font-bold ${alto ? "text-warn-text" : ""}`}
@@ -158,7 +161,7 @@ export default async function CartoesPage() {
           </ul>
           <div className="grid grid-cols-6 gap-2 text-center text-[11px] text-muted">
             {comp.linhas.map((l) => (
-              <span key={l.fatura}>{nomeFatura(l.fatura, true)}</span>
+              <span key={l.mes}>{nomeFatura(l.mes, true)}</span>
             ))}
           </div>
           <p className="text-xs text-muted">
@@ -217,6 +220,37 @@ export default async function CartoesPage() {
                         {p.ultima ? nomeFatura(p.ultima) : "—"}
                       </span>
                     </Link>
+                    {(() => {
+                      const card = cards.find((c) => c.id === p.accountId);
+                      if (!card || p.restantes < 2) return null;
+                      const aberta = faturaAberta(card, hoje);
+                      return (
+                        <details className="px-4 pb-3">
+                          <summary className="hint cursor-pointer">Antecipar as parcelas restantes</summary>
+                          <FormAcao action={anteciparAction} botao="Antecipar" primario={false} className="mt-2">
+                            <input type="hidden" name="planId" value={p.id} />
+                            <label className="field">
+                              Na fatura de
+                              <select name="fatura" className="input">
+                                {[0, 1].map((i) => {
+                                  const f = somarMeses(aberta, i);
+                                  return (
+                                    <option key={f} value={f}>
+                                      {nomeFaturaDoCartao(card, f, true)}
+                                    </option>
+                                  );
+                                })}
+                              </select>
+                            </label>
+                            <label className="field w-32">
+                              Desconto
+                              <input name="desconto" inputMode="decimal" className="input" placeholder="0,00" />
+                            </label>
+                          </FormAcao>
+                          <p className="hint mt-1">As parcelas a partir dessa fatura viram uma só, com o desconto que o banco der.</p>
+                        </details>
+                      );
+                    })()}
                   </li>
                 );
               })}

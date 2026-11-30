@@ -30,17 +30,19 @@ describe("cartões, faturas e parcelas", () => {
     const dez = await getStatement(ctx.db, USER_A, cartao, "2026-12", hoje);
     expect(nov.itens.find((i) => i.tipo === "parcela")).toMatchObject({ parcela: "1/3", valorCents: 40000 });
     expect(dez.itens.find((i) => i.tipo === "parcela")).toMatchObject({ parcela: "2/3", valorCents: 40000 });
-    expect((await monthSummary(ctx.db, USER_A, "2026-11")).despesasCents).toBe(120000);
+    // No orçamento, a compra parcelada pesa pela parcela da fatura que vence no mês (não os 1.200 de uma vez)
+    expect((await monthSummary(ctx.db, USER_A, "2026-11")).despesasCents).toBe(0);
+    expect((await monthSummary(ctx.db, USER_A, "2026-12"))).toMatchObject({ despesasCents: 40000, parcelasCents: 40000 });
   });
 
   it("parcelamento antigo: só o que falta vira dívida e compromisso", async () => {
     await createInstallmentPlan(
       ctx.db,
       USER_A,
-      installmentInput.parse({ accountId: cartao, description: "Loja Exemplo", modo: "parcela", valor: "231,39", parcelas: "10", date: "2026-07-20", primeiraFatura: "2026-08", pagasAntes: "3" }),
+      installmentInput.parse({ accountId: cartao, description: "Loja Exemplo", modo: "parcela", valor: "187,45", parcelas: "10", date: "2026-07-20", primeiraFatura: "2026-08", pagasAntes: "3" }),
     );
     const card = (await listCards(ctx.db, USER_A)).find((c) => c.id === cartao)!;
-    expect(card.dividaCents).toBe(120000 + 23139 * 7); // 1.200 + 7 × 231,39
+    expect(card.dividaCents).toBe(120000 + 18745 * 7); // 1.200 + 7 × 187,45
     expect(card.disponivelCents).toBe(600000 - card.dividaCents);
     const nov = await getStatement(ctx.db, USER_A, cartao, "2026-11", hoje);
     expect(nov.itens.find((i) => i.descricao === "Loja Exemplo")?.parcela).toBe("4/10");
@@ -52,7 +54,7 @@ describe("cartões, faturas e parcelas", () => {
     await createTransaction(ctx.db, USER_A, transactionInput.parse({ kind: "receita", accountId: cartao, amount: "20", description: "Estorno", date: "2026-11-20" }));
     const nov = await getStatement(ctx.db, USER_A, cartao, "2026-11", hoje);
     expect(nov.itens.some((i) => i.descricao === "No dia do fechamento")).toBe(false);
-    expect(nov.totalCents).toBe(40000 + 23139 * 1 + 10000 - 2000);
+    expect(nov.totalCents).toBe(40000 + 18745 * 1 + 10000 - 2000);
     expect(nov.situacao).toBe("aberta");
     expect(nov.vencimento).toBe("2026-12-05");
   });
@@ -67,11 +69,13 @@ describe("cartões, faturas e parcelas", () => {
   });
 
   it("renda comprometida por fatura usa só parcelas", async () => {
-    await setNetIncome(ctx.db, USER_A, 380000);
+    await setNetIncome(ctx.db, USER_A, 410000);
     const c = await commitments(ctx.db, USER_A, 6, hoje);
-    expect(c.linhas[0]).toMatchObject({ fatura: "2026-11", parcelasCents: 40000 + 23139, percentual: 17 });
-    expect(c.linhas[2]).toMatchObject({ fatura: "2027-01", parcelasCents: 40000 + 23139 });
-    expect(c.linhas[3]!.parcelasCents).toBe(23139);
+    // Linhas por mês de VENCIMENTO: a fatura que fecha em novembro vence em dezembro
+    expect(c.linhas[0]!.mes).toBe("2026-11");
+    expect(c.linhas[1]).toMatchObject({ mes: "2026-12", parcelasCents: 40000 + 18745, percentual: 14 });
+    expect(c.linhas[3]).toMatchObject({ mes: "2027-02", parcelasCents: 40000 + 18745 });
+    expect(c.linhas[4]!.parcelasCents).toBe(18745);
     expect(c.planos[0]!.description).toBe("Loja Exemplo");
     expect((await commitments(ctx.db, USER_B, 6, hoje)).planos).toHaveLength(0);
   });
@@ -88,8 +92,8 @@ describe("cartões, faturas e parcelas", () => {
   });
 
   it("assinaturas: última cobrança recorrente de cada serviço; outro usuário não registra no meu cartão", async () => {
-    await createTransaction(ctx.db, USER_A, transactionInput.parse({ kind: "despesa", accountId: cartao, amount: "114,88", description: "Anthropic Claude", date: "2026-10-09", recurring: "on" }));
-    await createTransaction(ctx.db, USER_A, transactionInput.parse({ kind: "despesa", accountId: cartao, amount: "114,88", description: "Anthropic Claude", date: "2026-11-09", recurring: "on" }));
+    await createTransaction(ctx.db, USER_A, transactionInput.parse({ kind: "despesa", accountId: cartao, amount: "52,90", description: "Anthropic Claude", date: "2026-10-09", recurring: "on" }));
+    await createTransaction(ctx.db, USER_A, transactionInput.parse({ kind: "despesa", accountId: cartao, amount: "52,90", description: "Anthropic Claude", date: "2026-11-09", recurring: "on" }));
     const subs = await listSubscriptions(ctx.db, USER_A, cartao);
     expect(subs).toHaveLength(1);
     expect(subs[0]!.date).toBe("2026-11-09");

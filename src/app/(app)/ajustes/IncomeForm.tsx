@@ -11,7 +11,7 @@ export function IncomeForm({ valor }: { valor: string }) {
         Renda líquida mensal
       </label>
       <div className="flex gap-2">
-        <input id="renda" name="netIncome" inputMode="decimal" defaultValue={valor} placeholder="Ex.: 3.800,00" className="input" />
+        <input id="renda" name="netIncome" inputMode="decimal" defaultValue={valor} placeholder="Ex.: 4.500,00" className="input" />
         <button disabled={pending} aria-busy={pending} className="btn btn-primary shrink-0">
           Salvar
         </button>
