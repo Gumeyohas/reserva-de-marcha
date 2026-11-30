@@ -15,7 +15,7 @@ function semAcento(s: string): string {
 
 /**
  * Chave estável do estabelecimento: minúsculas, sem acento, sem prefixos de adquirente (ZIG*, IFD*, PG *),
- * sem números soltos, datas e palavras de ruído. Ex.: "Zig*Nosso Parque Bar" → "nosso parque bar".
+ * sem números soltos, datas e palavras de ruído. Ex.: "Zig*Bar Exemplo" → "bar exemplo".
  */
 export function merchantKey(description: string): string | null {
   let s = semAcento(description).toLowerCase();

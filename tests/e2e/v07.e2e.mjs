@@ -69,10 +69,10 @@ try {
   await conta("VR", "Pluxee", "vale_refeicao", "500,00");
   // Editar o saldo de uma conta já criada
   await page.locator("summary", { hasText: "VR" }).click();
-  await page.locator("details[open] input[name=balance]").fill("890,83");
+  await page.locator("details[open] input[name=balance]").fill("640,27");
   await page.click("details[open] button:has-text('Salvar alterações')");
   await page.getByText("Conta atualizada").waitFor();
-  await page.locator("summary", { hasText: "VR" }).getByText("R$ 890,83").waitFor();
+  await page.locator("summary", { hasText: "VR" }).getByText("R$ 640,27").waitFor();
   await page.locator("summary", { hasText: "VR" }).click();
   await conta("Conta do pai", "Bradesco", "terceiros", "5.000,00");
   await page.getByRole("heading", { name: "Contas de outras pessoas" }).waitFor();

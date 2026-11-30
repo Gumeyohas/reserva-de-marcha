@@ -58,20 +58,20 @@ describe("fatura Nubank", () => {
 
 describe("extrato Pluxee", () => {
   const linhas = [
-    "Pluxee", "Refeição", "Saldo disponível", "Extrato atualizado em 04/11/2026 08:19", "R$ 890,83",
+    "Pluxee", "Refeição", "Saldo disponível", "Extrato atualizado em 04/11/2026 08:19", "R$ 640,27",
     "3 novembro 2026", "Cafe A | -R$ 14,40", "Compra no Refeição • 09:15",
-    "21 outubro 2026", "Lanchonete B | -R$ 42,90", "Compra no Refeição • 14:09",
-    "Disponibilizacao De Beneficio Online (credito) | +R$ 2.142,05", "Refeição • 00:00",
+    "21 outubro 2026", "Lanchonete B | -R$ 35,80", "Compra no Refeição • 14:09",
+    "Disponibilizacao De Beneficio Online (credito) | +R$ 1.980,00", "Refeição • 00:00",
     "PDF gerado em 04/11/2026 08:19",
   ];
   it("lê compras, crédito e saldo", () => {
     expect(ehExtratoPluxee(linhas)).toBe(true);
     const x = lerExtratoPluxee(linhas);
-    expect(x.meta.saldoCents).toBe(89083);
+    expect(x.meta.saldoCents).toBe(64027);
     expect(x.linhas.map((l) => [l.date, l.kind, l.amountCents])).toEqual([
       ["2026-11-03", "despesa", 1440],
-      ["2026-10-21", "despesa", 4290],
-      ["2026-10-21", "receita", 214205],
+      ["2026-10-21", "despesa", 3580],
+      ["2026-10-21", "receita", 198000],
     ]);
     expect(x.linhas[2]!.description).toBe("Crédito do VR (Pluxee)");
   });
@@ -80,27 +80,27 @@ describe("extrato Pluxee", () => {
 describe("OFX e CSV", () => {
   const ofx = `OFXHEADER:100
 <OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><BANKACCTFROM><BANKID>0237</BANKID></BANKACCTFROM><BANKTRANLIST>
-<STMTTRN><TRNTYPE>CREDIT<DTPOSTED>20261103120000[-3:BRT]<TRNAMT>3800.00<FITID>A1<MEMO>SALARIO RJPREV</STMTTRN>
-<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261105<TRNAMT>-4243.84<FITID>A2<MEMO>PAGAMENTO FATURA NUBANK</STMTTRN>
+<STMTTRN><TRNTYPE>CREDIT<DTPOSTED>20261103120000[-3:BRT]<TRNAMT>4100.00<FITID>A1<MEMO>SALARIO EMPRESA</STMTTRN>
+<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261105<TRNAMT>-2468.13<FITID>A2<MEMO>PAGAMENTO FATURA NUBANK</STMTTRN>
 <STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261106<TRNAMT>-70,00<FITID>A3<NAME>PIX ENVIADO<MEMO>RAMOS</STMTTRN>
 </BANKTRANLIST><LEDGERBAL><BALAMT>1486.16</BALAMT></LEDGERBAL></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>`;
   it("OFX: entradas, saídas, pagamento de fatura e saldo", () => {
     expect(ehOfx(ofx)).toBe(true);
     const r = lerOfx(ofx);
     expect(r.linhas.map((l) => [l.date, l.kind, l.tipo, l.amountCents, l.externalId])).toEqual([
-      ["2026-11-03", "receita", "entrada", 380000, "A1"],
-      ["2026-11-05", "transferencia", "pagamento_fatura", 424384, "A2"],
+      ["2026-11-03", "receita", "entrada", 410000, "A1"],
+      ["2026-11-05", "transferencia", "pagamento_fatura", 246813, "A2"],
       ["2026-11-06", "despesa", "saida", 7000, "A3"],
     ]);
     expect(r.linhas[2]!.description).toBe("PIX ENVIADO · RAMOS");
     expect(r.meta.saldoCents).toBe(148616);
   });
   it("CSV da conta Nubank (Data,Valor,Identificador,Descrição)", () => {
-    const r = lerCsv('Data,Valor,Identificador,Descrição\n05/11/2026,-4243.84,abc,"Pagamento de fatura"\n06/11/2026,-70.00,def,"Transferência enviada pelo Pix - RAMOS"\n01/11/2026,3800,ghi,Salário');
+    const r = lerCsv('Data,Valor,Identificador,Descrição\n05/11/2026,-2468.13,abc,"Pagamento de fatura"\n06/11/2026,-70.00,def,"Transferência enviada pelo Pix - RAMOS"\n01/11/2026,4100,ghi,Salário');
     expect(r.linhas.map((l) => [l.date, l.kind, l.amountCents, l.externalId])).toEqual([
-      ["2026-11-05", "transferencia", 424384, "abc"],
+      ["2026-11-05", "transferencia", 246813, "abc"],
       ["2026-11-06", "despesa", 7000, "def"],
-      ["2026-11-01", "receita", 380000, "ghi"],
+      ["2026-11-01", "receita", 410000, "ghi"],
     ]);
   });
   it("CSV do cartão Nubank (date,title,amount): positivo é compra; pagamento da fatura não é receita", () => {

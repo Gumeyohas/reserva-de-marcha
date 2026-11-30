@@ -52,7 +52,7 @@ export interface ArquivoLido {
 export const MESES_CURTOS = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
 export const MESES_LONGOS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
-/** "R$ 1.234,56", "−R$ 3.709,61", "-R$ 14,40", "+R$ 2.142,05" → centavos com sinal. */
+/** "R$ 1.234,56", "−R$ 2.950,00", "-R$ 14,40", "+R$ 1.980,00" → centavos com sinal. */
 export function valorBR(texto: string): number | null {
   const m = /([+\-−])?\s*R\$\s*([\d.]+),(\d{2})/.exec(texto);
   if (!m) return null;

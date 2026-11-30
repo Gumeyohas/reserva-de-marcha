@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Mais" };
 /** Celular: o resto do menu que não cabe na barra de baixo. */
 export default async function MaisPage() {
   const user = await requireUser();
-  const itens = MENU.filter((i) => !["/inicio", "/movimentacoes", "/orcamento", "/beneficios"].includes(i.href));
+  const itens = MENU.filter((i) => !["/inicio", "/movimentacoes", "/orcamento"].includes(i.href));
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-4">
       <h1 className="text-2xl font-extrabold tracking-tight">Mais</h1>

@@ -1,12 +1,14 @@
 import { cache } from "react";
-import { and, eq, gte, inArray, isNull, lt } from "drizzle-orm";
-import { categories, installmentPlans, transactions, userSettings } from "@/db/schema";
+import { and, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import { categories, installmentPlans, transactions, userSettings, type ExpenseClass } from "@/db/schema";
 import type { DB } from "@/db/types";
 import {
   cronograma,
   dataFechamento,
   dataVencimento,
   faturaDaCompra,
+  mesDeVencimento,
   periodoDaFatura,
   restanteCents,
   situacaoFatura,
@@ -19,6 +21,8 @@ import type { InstallmentInput } from "@/lib/validation";
 import { listAccounts } from "./accounts";
 import { audit } from "./audit";
 import { DomainError } from "./errors";
+
+const maeCat = alias(categories, "mae_cat");
 
 export const listCards = cache(async function listCards(db: DB, userId: string) {
   const contas = await listAccounts(db, userId);
@@ -93,6 +97,30 @@ export async function createInstallmentPlan(db: DB, userId: string, input: Insta
 }
 
 /** Planos ativos (a despesa ligada não foi excluída). */
+/**
+ * Antecipa as parcelas restantes: todas entram na fatura escolhida de uma vez, com desconto opcional.
+ * A dívida do cartão cai pelo valor do desconto.
+ */
+export async function anteciparParcelas(db: DB, userId: string, planId: string, fatura: string, descontoCents = 0) {
+  const [p] = await db.select().from(installmentPlans).where(and(eq(installmentPlans.id, planId), eq(installmentPlans.userId, userId)));
+  if (!p) throw new DomainError("Parcelamento não encontrado");
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(fatura)) throw new DomainError("Fatura inválida");
+  if (descontoCents < 0) throw new DomainError("Desconto inválido");
+  const restantes = cronograma({ totalCents: p.totalCents, parcelas: p.installments, primeiraFatura: p.firstStatement, pagasAntes: p.paidBefore }).filter((x) => x.fatura >= fatura);
+  if (restantes.length === 0) throw new DomainError("Não há parcelas a antecipar a partir dessa fatura");
+  const soma = restantes.reduce((s, x) => s + x.valorCents, 0);
+  if (descontoCents >= soma) throw new DomainError("O desconto precisa ser menor que o valor das parcelas");
+  const descontoAntes = p.settledDiscountCents;
+  await db.transaction(async (tx) => {
+    await tx.update(installmentPlans).set({ settledStatement: fatura, settledDiscountCents: descontoCents, updatedAt: new Date() }).where(eq(installmentPlans.id, p.id));
+    await tx
+      .update(transactions)
+      .set({ amountCents: sql`${transactions.amountCents} + ${descontoAntes} - ${descontoCents}`, updatedAt: new Date() })
+      .where(eq(transactions.id, p.transactionId));
+  });
+  await audit(db, userId, "update", "installment_plan", p.id, { antecipada: fatura, descontoCents, parcelas: restantes.length });
+}
+
 export async function listPlans(db: DB, userId: string, cardIds?: string[]) {
   const conds = [eq(installmentPlans.userId, userId), isNull(transactions.deletedAt)];
   if (cardIds?.length) conds.push(inArray(installmentPlans.accountId, cardIds));
@@ -105,19 +133,31 @@ export async function listPlans(db: DB, userId: string, cardIds?: string[]) {
       installments: installmentPlans.installments,
       firstStatement: installmentPlans.firstStatement,
       paidBefore: installmentPlans.paidBefore,
+      settledStatement: installmentPlans.settledStatement,
+      settledDiscountCents: installmentPlans.settledDiscountCents,
       description: transactions.description,
       date: transactions.date,
       categoryName: categories.name,
+      categoryId: transactions.categoryId,
+      classe: sql<ExpenseClass | null>`coalesce(${categories.expenseClass}, ${maeCat.expenseClass})`,
     })
     .from(installmentPlans)
     .innerJoin(transactions, eq(transactions.id, installmentPlans.transactionId))
     .leftJoin(categories, eq(categories.id, transactions.categoryId))
+    .leftJoin(maeCat, eq(maeCat.id, categories.parentId))
     .where(and(...conds));
 }
 export type PlanRow = Awaited<ReturnType<typeof listPlans>>[number];
 
-function cronogramaDe(p: PlanRow) {
-  return cronograma({ totalCents: p.totalCents, parcelas: p.installments, primeiraFatura: p.firstStatement, pagasAntes: p.paidBefore });
+export function cronogramaDe(p: PlanRow) {
+  return cronograma({
+    totalCents: p.totalCents,
+    parcelas: p.installments,
+    primeiraFatura: p.firstStatement,
+    pagasAntes: p.paidBefore,
+    quitadaEm: p.settledStatement,
+    descontoCents: p.settledDiscountCents,
+  });
 }
 
 export interface ItemFatura {
@@ -129,6 +169,8 @@ export interface ItemFatura {
   parcela?: string;
   transactionId: string;
   categoria: string | null;
+  /** Classe da categoria (ou da categoria mãe). */
+  classe?: ExpenseClass | null;
 }
 
 export interface Fatura {
@@ -161,9 +203,11 @@ export async function getStatement(db: DB, userId: string, cardId: string, mes: 
         date: transactions.date,
         amountCents: transactions.amountCents,
         categoria: categories.name,
+        classe: sql<ExpenseClass | null>`coalesce(${categories.expenseClass}, ${maeCat.expenseClass})`,
       })
       .from(transactions)
       .leftJoin(categories, eq(categories.id, transactions.categoryId))
+      .leftJoin(maeCat, eq(maeCat.id, categories.parentId))
       .where(
         and(
           eq(transactions.userId, userId),
@@ -201,6 +245,7 @@ export async function getStatement(db: DB, userId: string, cardId: string, mes: 
       tipo: m.kind === "receita" ? "estorno" : "compra",
       transactionId: m.id,
       categoria: m.categoria,
+      classe: m.classe,
     });
   }
   for (const p of planos) {
@@ -212,9 +257,10 @@ export async function getStatement(db: DB, userId: string, cardId: string, mes: 
         data: p.date,
         valorCents: parc.valorCents,
         tipo: "parcela",
-        parcela: `${parc.numero}/${p.installments}`,
+        parcela: parc.antecipadas ? `${parc.numero} a ${p.installments} (antecipadas)` : `${parc.numero}/${p.installments}`,
         transactionId: p.transactionId,
         categoria: p.categoryName,
+        classe: p.classe,
       });
     }
   }
@@ -253,23 +299,35 @@ export async function setNetIncome(db: DB, userId: string, cents: number | null)
  * Renda futura já comprometida com parcelas, por fatura (a partir da próxima a vencer).
  * Só parcelas: compras à vista ainda não lançadas não entram.
  */
+/**
+ * Parcelas por mês de VENCIMENTO (como o banco chama a fatura), do mês atual em diante,
+ * e o que falta de cada parcelamento.
+ */
 export async function commitments(db: DB, userId: string, meses = 6, hoje = todayISO()) {
   const [cards, planos, renda] = await Promise.all([listCards(db, userId), listPlans(db, userId), getNetIncome(db, userId)]);
   const cardById = new Map(cards.map((c) => [c.id, c]));
-  // Referência: a fatura aberta do primeiro cartão (ou o mês atual se não houver cartão)
-  const inicio = cards[0] ? faturaAberta(cards[0], hoje) : hoje.slice(0, 7);
-  const linhas = Array.from({ length: meses }, (_, i) => ({ fatura: somarMeses(inicio, i), parcelasCents: 0 }));
+  const inicio = hoje.slice(0, 7);
+  const linhas = Array.from({ length: meses }, (_, i) => ({ mes: somarMeses(inicio, i), parcelasCents: 0 }));
+  const restantePorPlano = [];
   for (const p of planos) {
-    if (!cardById.has(p.accountId)) continue;
-    for (const parc of cronogramaDe(p)) {
-      const l = linhas.find((x) => x.fatura === parc.fatura);
+    const card = cardById.get(p.accountId);
+    if (!card) continue;
+    const aberta = faturaAberta(card, hoje);
+    const venc = (f: string) => mesDeVencimento(f, card.closingDay, card.dueDay);
+    const parcelas = cronogramaDe(p);
+    for (const parc of parcelas) {
+      const l = linhas.find((x) => x.mes === venc(parc.fatura));
       if (l) l.parcelasCents += parc.valorCents;
     }
+    // Ainda por cobrar: da fatura aberta em diante
+    const futuras = parcelas.filter((x) => x.fatura >= aberta);
+    restantePorPlano.push({
+      ...p,
+      restantes: futuras.length,
+      restanteCents: futuras.reduce((s, x) => s + x.valorCents, 0),
+      ultima: parcelas.at(-1) ? venc(parcelas.at(-1)!.fatura) : null,
+    });
   }
-  const restantePorPlano = planos.map((p) => {
-    const futuras = cronogramaDe(p).filter((x) => x.fatura >= inicio);
-    return { ...p, restantes: futuras.length, restanteCents: futuras.reduce((s, x) => s + x.valorCents, 0), ultima: futuras.at(-1)?.fatura ?? null };
-  });
   return {
     rendaCents: renda,
     linhas: linhas.map((l) => ({ ...l, percentual: renda ? Math.round((l.parcelasCents / renda) * 100) : null })),

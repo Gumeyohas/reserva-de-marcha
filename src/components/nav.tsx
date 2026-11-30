@@ -42,6 +42,20 @@ const I = {
       <circle cx="12" cy="12" r="3" />
     </>
   ),
+  planejamento: <path d="M4 19V9M10 19V5M16 19v-7M22 19H2" />,
+  simulador: (
+    <>
+      <rect x="5" y="2.5" width="14" height="19" rx="2.5" />
+      <path d="M8.5 6.5h7M9 11h.01M12 11h.01M15 11h.01M9 14.5h.01M12 14.5h.01M15 14.5h.01M9 18h.01M12 18h3" />
+    </>
+  ),
+  eventos: (
+    <>
+      <rect x="3" y="4.5" width="18" height="16.5" rx="2" />
+      <path d="M3 9.5h18M8 2.5v4M16 2.5v4M8 14h3" />
+    </>
+  ),
+  reserva: <path d="M12 3 4.5 6v5.5c0 4.7 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.8 7.5-9.5V6zM9 12l2 2 4-4" />,
   mais: (
     <>
       <circle cx="5" cy="12" r="1.2" />
@@ -63,7 +77,11 @@ export function Icone({ nome, size = 20 }: { nome: keyof typeof I; size?: number
 export const MENU: { href: string; label: string; icone: keyof typeof I }[] = [
   { href: "/inicio", label: "Início", icone: "inicio" },
   { href: "/movimentacoes", label: "Movimentações", icone: "mov" },
+  { href: "/planejamento", label: "Planejamento", icone: "planejamento" },
+  { href: "/simulador", label: "Simulador", icone: "simulador" },
   { href: "/orcamento", label: "Orçamento", icone: "orcamento" },
+  { href: "/reserva", label: "Reserva", icone: "reserva" },
+  { href: "/eventos", label: "Eventos", icone: "eventos" },
   { href: "/beneficios", label: "Benefícios", icone: "beneficios" },
   { href: "/contas", label: "Contas", icone: "contas" },
   { href: "/cartoes", label: "Cartões", icone: "cartoes" },
@@ -76,7 +94,7 @@ export const MENU: { href: string; label: string; icone: keyof typeof I }[] = [
 export const BARRA: { href: string; label: string; icone: keyof typeof I; ativoEm?: string[] }[] = [
   { href: "/inicio", label: "Início", icone: "inicio" },
   { href: "/movimentacoes", label: "Movimentos", icone: "mov", ativoEm: ["/importar"] },
+  { href: "/planejamento", label: "Planejar", icone: "planejamento", ativoEm: ["/simulador", "/eventos", "/reserva"] },
   { href: "/orcamento", label: "Orçamento", icone: "orcamento" },
-  { href: "/beneficios", label: "Benefícios", icone: "beneficios" },
-  { href: "/mais", label: "Mais", icone: "mais", ativoEm: ["/contas", "/cartoes", "/categorias", "/ajustes"] },
+  { href: "/mais", label: "Mais", icone: "mais", ativoEm: ["/beneficios", "/contas", "/cartoes", "/categorias", "/ajustes"] },
 ];

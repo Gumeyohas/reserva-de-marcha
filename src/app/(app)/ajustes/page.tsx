@@ -130,6 +130,10 @@ export default async function AjustesPage() {
                 dica="Quanto o RH reembolsa por mês em despesas médicas. Usado em Benefícios."
               />
             </div>
+            <Link href="/planejamento" className="flex min-h-12 items-center justify-between px-4 py-3 text-[15px] font-semibold">
+              Verba de gastos livres
+              <span className="text-sm text-muted">{cfg.freeSpendingCents ? `${formatBRL(cfg.freeSpendingCents)} por fatura` : "definir no Planejamento"}</span>
+            </Link>
             <Link
               href="/categorias"
               className="flex min-h-12 items-center justify-between px-4 py-3 text-[15px] font-semibold"
@@ -158,6 +162,23 @@ export default async function AjustesPage() {
               valor="até o dia 20"
               detalhe="Recebido no salário seguinte"
             />
+          </Grupo>
+
+          <Grupo titulo="Seus dados">
+            <a href="/api/exportar?formato=json" className="flex min-h-12 items-center justify-between gap-3 px-4 py-3" download>
+              <span className="flex flex-col">
+                <span className="text-[15px] font-semibold">Baixar backup completo</span>
+                <span className="text-xs text-muted">Arquivo JSON com tudo; restaura com npm run db:restaurar</span>
+              </span>
+              <span className="text-sm font-bold text-accent">JSON</span>
+            </a>
+            <a href="/api/exportar?formato=csv" className="flex min-h-12 items-center justify-between gap-3 px-4 py-3" download>
+              <span className="flex flex-col">
+                <span className="text-[15px] font-semibold">Exportar lançamentos</span>
+                <span className="text-xs text-muted">Planilha CSV (abre no Excel)</span>
+              </span>
+              <span className="text-sm font-bold text-accent">CSV</span>
+            </a>
           </Grupo>
 
           <Grupo titulo="Segurança e privacidade">

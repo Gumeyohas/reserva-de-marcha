@@ -3,6 +3,7 @@ import { and, asc, desc, eq, gte, ilike, inArray, isNull, lt, or, sql } from "dr
 import { alias } from "drizzle-orm/pg-core";
 import { accounts, attachments, categories, installmentPlans, merchantRules, reimbursements, transactions, type TransactionKind } from "@/db/schema";
 import type { DB } from "@/db/types";
+import { cronograma, mesDeVencimento } from "@/lib/card";
 import { merchantKey, sugerirCategoria, type Sugestao } from "@/lib/merchant";
 import type { TransactionInput } from "@/lib/validation";
 import { audit } from "./audit";
@@ -142,10 +143,30 @@ function valores(userId: string, input: TransactionInput) {
   };
 }
 
+type Efeito = { kind: string; accountId: string; toAccountId: string | null; amountCents: number; date: string | null; status: string };
+
+/**
+ * Saldo conferido: quem informa "o saldo de hoje" numa conta já tem nele tudo o que aconteceu ANTES desse dia.
+ * Um lançamento antigo registrado depois não pode mexer no saldo de novo — o saldo inicial compensa.
+ * `sinal` +1 ao criar, −1 ao excluir (desfaz a compensação).
+ */
+async function compensarSaldoConferido(db: DB, userId: string, t: Efeito, sinal: 1 | -1) {
+  if (!t.date || t.status !== "pago") return;
+  const efeitos: [string, number][] =
+    t.kind === "receita" ? [[t.accountId, t.amountCents]] : t.kind === "despesa" ? [[t.accountId, -t.amountCents]] : [[t.accountId, -t.amountCents], [t.toAccountId!, t.amountCents]];
+  for (const [accountId, efeito] of efeitos) {
+    await db
+      .update(accounts)
+      .set({ openingBalanceCents: sql`${accounts.openingBalanceCents} - ${sinal * efeito}`, updatedAt: new Date() })
+      .where(and(eq(accounts.id, accountId), eq(accounts.userId, userId), sql`${accounts.openingDate} is not null and ${t.date}::date < ${accounts.openingDate}`));
+  }
+}
+
 export async function createTransaction(db: DB, userId: string, input: TransactionInput) {
   await validarReferencias(db, userId, input);
   const v = valores(userId, input);
   const [row] = await db.insert(transactions).values(v).returning();
+  await compensarSaldoConferido(db, userId, row!, 1);
   await aprender(db, userId, v.merchantKey, v.categoryId);
   await audit(db, userId, "create", "transaction", row!.id, { kind: v.kind, amountCents: v.amountCents });
   return row!;
@@ -165,10 +186,13 @@ export async function updateTransaction(db: DB, userId: string, id: string, inpu
   }
   await validarReferencias(db, userId, input);
   const v = valores(userId, input);
-  await db
+  await compensarSaldoConferido(db, userId, atual, -1);
+  const [novo] = await db
     .update(transactions)
     .set({ ...v, updatedAt: new Date() })
-    .where(and(eq(transactions.id, id), eq(transactions.userId, userId)));
+    .where(and(eq(transactions.id, id), eq(transactions.userId, userId)))
+    .returning();
+  await compensarSaldoConferido(db, userId, novo!, 1);
   await aprender(db, userId, v.merchantKey, v.categoryId);
   await audit(db, userId, "update", "transaction", id, { kind: v.kind, amountCents: v.amountCents });
 }
@@ -187,6 +211,7 @@ export async function deleteTransaction(db: DB, userId: string, id: string) {
     .update(transactions)
     .set({ deletedAt: new Date() })
     .where(and(eq(transactions.id, id), eq(transactions.userId, userId)));
+  await compensarSaldoConferido(db, userId, atual, -1);
   await audit(db, userId, "archive", "transaction", id);
 }
 
@@ -239,6 +264,10 @@ export interface ResumoMes {
   semData: number;
   /** Reembolsos recebidos que compensam despesas deste mês (já descontados de despesasCents). */
   reembolsadoCents: number;
+  /** Parte das despesas que são parcelas de compras parceladas (a fatura delas vence neste mês). */
+  parcelasCents: number;
+  /** Receitas extraordinárias (venda de bens, 13º): fora de receitasCents. */
+  extraordinariasCents: number;
   /** Seus gastos em contas de outras pessoas (fora de despesasCents). */
   pagoPorTerceirosCents: number;
   porCategoria: { id: string | null; nome: string; cor: string; totalCents: number }[];
@@ -250,15 +279,17 @@ export async function monthSummary(db: DB, userId: string, mes: string): Promise
   const doMesTodas = and(eq(transactions.userId, userId), isNull(transactions.deletedAt), gte(transactions.date, inicio), lt(transactions.date, fim));
   // Contas de outras pessoas (ex.: do pai) ficam fora das despesas, receitas e do orçamento
   const deTerceiros = sql`${transactions.accountId} in (select ${accounts.id} from ${accounts} where ${accounts.userId} = ${userId} and ${accounts.type}::text = 'terceiros')`;
-  const doMes = and(doMesTodas, sql`not (${deTerceiros})`);
+  // Compra parcelada conta pela PARCELA do mês (fatura que vence nele), não pelo total na data da compra
+  const naoParcelada = sql`${transactions.id} not in (select ${installmentPlans.transactionId} from ${installmentPlans} where ${installmentPlans.userId} = ${userId})`;
+  const doMes = and(doMesTodas, sql`not (${deTerceiros})`, naoParcelada);
   const mae = alias(categories, "mae");
   const orig = alias(transactions, "orig");
-  const [totais, cats, pend, reemb, terceiros] = await Promise.all([
+  const [totais, cats, pend, reemb, terceiros, extra, parcelas] = await Promise.all([
     db
       .select({ kind: transactions.kind, total: sql<string>`sum(${transactions.amountCents})` })
       .from(transactions)
-      // Crédito de reembolso não é receita: ele compensa a despesa (abaixo)
-      .where(and(doMes, isNull(transactions.reimbursesId)))
+      // Crédito de reembolso não é receita: ele compensa a despesa (abaixo); receita extraordinária fica à parte
+      .where(and(doMes, isNull(transactions.reimbursesId), eq(transactions.extraordinary, false)))
       .groupBy(transactions.kind),
     db
       .select({
@@ -305,7 +336,49 @@ export async function monthSummary(db: DB, userId: string, mes: string): Promise
       .select({ total: sql<string>`coalesce(sum(${transactions.amountCents}), 0)` })
       .from(transactions)
       .where(and(doMesTodas, eq(transactions.kind, "despesa"), deTerceiros)),
+    db
+      .select({ total: sql<string>`coalesce(sum(${transactions.amountCents}), 0)` })
+      .from(transactions)
+      .where(and(doMes, eq(transactions.kind, "receita"), eq(transactions.extraordinary, true))),
+    db
+      .select({
+        totalCents: installmentPlans.totalCents,
+        installments: installmentPlans.installments,
+        firstStatement: installmentPlans.firstStatement,
+        paidBefore: installmentPlans.paidBefore,
+        settledStatement: installmentPlans.settledStatement,
+        settledDiscountCents: installmentPlans.settledDiscountCents,
+        closingDay: accounts.closingDay,
+        dueDay: accounts.dueDay,
+        catId: sql<string | null>`coalesce(${mae.id}, ${categories.id})`,
+        catNome: sql<string | null>`coalesce(${mae.name}, ${categories.name})`,
+        catCor: sql<string | null>`coalesce(${mae.color}, ${categories.color})`,
+      })
+      .from(installmentPlans)
+      .innerJoin(transactions, eq(transactions.id, installmentPlans.transactionId))
+      .innerJoin(accounts, eq(accounts.id, installmentPlans.accountId))
+      .leftJoin(categories, eq(categories.id, transactions.categoryId))
+      .leftJoin(mae, eq(mae.id, categories.parentId))
+      .where(and(eq(installmentPlans.userId, userId), isNull(transactions.deletedAt))),
   ]);
+  // Parcelas cuja fatura vence neste mês
+  const parcelasPorCat = new Map<string | null, { nome: string | null; cor: string | null; total: number }>();
+  let parcelasCents = 0;
+  for (const p of parcelas) {
+    if (!p.closingDay || !p.dueDay) continue;
+    for (const parc of cronograma({ totalCents: p.totalCents, parcelas: p.installments, primeiraFatura: p.firstStatement, pagasAntes: p.paidBefore, quitadaEm: p.settledStatement, descontoCents: p.settledDiscountCents })) {
+      if (mesDeVencimento(parc.fatura, p.closingDay, p.dueDay) !== mes) continue;
+      parcelasCents += parc.valorCents;
+      const atual = parcelasPorCat.get(p.catId) ?? { nome: p.catNome, cor: p.catCor, total: 0 };
+      atual.total += parc.valorCents;
+      parcelasPorCat.set(p.catId, atual);
+    }
+  }
+  for (const [id, v] of parcelasPorCat) {
+    const c = cats.find((x) => x.id === id);
+    if (c) c.total = String(Number(c.total) + v.total);
+    else cats.push({ id, nome: v.nome, cor: v.cor, total: String(v.total) });
+  }
   const t = Object.fromEntries(totais.map((r) => [r.kind, Number(r.total)]));
   const reembPorCat = new Map(reemb.map((r) => [r.id, Number(r.total)]));
   const reembolsadoCents = reemb.reduce((s, r) => s + Number(r.total), 0);
@@ -320,7 +393,9 @@ export async function monthSummary(db: DB, userId: string, mes: string): Promise
     .sort((a, b) => b.totalCents - a.totalCents);
   return {
     receitasCents: t.receita ?? 0,
-    despesasCents: Math.max(0, (t.despesa ?? 0) - reembolsadoCents),
+    despesasCents: Math.max(0, (t.despesa ?? 0) + parcelasCents - reembolsadoCents),
+    parcelasCents,
+    extraordinariasCents: Number(extra[0]?.total ?? 0),
     transferidoCents: t.transferencia ?? 0,
     aConfirmar: pend[0]?.aConfirmar ?? 0,
     semData: pend[0]?.semData ?? 0,

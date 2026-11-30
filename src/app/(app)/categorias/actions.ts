@@ -5,7 +5,7 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { requireUser } from "@/lib/auth";
 import { categoryInput, firstError, formToObject } from "@/lib/validation";
-import { createCategory, renameCategory, setCategoryArchived, setCategoryEssential } from "@/server/categories";
+import { createCategory, renameCategory, setCategoryArchived, setCategoryClass, setCategoryEssential } from "@/server/categories";
 import { DomainError } from "@/server/errors";
 
 export type FormState = { ok: boolean; message: string } | null;
@@ -50,4 +50,19 @@ export async function alternarEssencial(form: FormData) {
   const { id } = idForm.parse(formToObject(form));
   await setCategoryEssential(db, user.id, id, form.get("essential") === "true");
   revalidatePath("/categorias");
+}
+
+const CLASSES = ["obrigatorio", "essencial", "discricionario", "assinatura"] as const;
+
+/** Classe da despesa (usada na verba de gastos livres e nos cenários). Vazio herda da categoria mãe. */
+export async function definirClasse(form: FormData) {
+  const user = await requireUser();
+  const id = z.uuid().safeParse(form.get("id"));
+  const v = String(form.get("classe") ?? "");
+  if (!id.success) return;
+  const classe = (CLASSES as readonly string[]).includes(v) ? (v as (typeof CLASSES)[number]) : null;
+  await setCategoryClass(db, user.id, id.data, classe);
+  revalidatePath("/categorias");
+  revalidatePath("/planejamento");
+  revalidatePath("/inicio");
 }

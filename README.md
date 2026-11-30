@@ -34,6 +34,28 @@ npm run typecheck
 npm run lint
 ```
 
+Testes de ponta a ponta no navegador (Playwright, Auth falso e Postgres em memória, só dados fictícios):
+veja [tests/e2e/README.md](tests/e2e/README.md). Suítes: `v09` (planejamento, verba, simulador, eventos,
+reserva, exportação), `v07` (layout, benefícios, orçamento), `inicio`, `reset-senha` e `importar`.
+
+## O que o app responde
+
+- Quanto ainda posso gastar no cartão até a fatura fechar (verba fixa de gastos livres).
+- Quanto sobra em cada mês, pelo mês em que cada conta vence, em três cenários.
+- O menor saldo previsto, quando encosta na reserva e se falta caixa em algum dia.
+- Se uma compra cabe, e se é melhor à vista ou parcelada (Simulador; nada é gravado sem confirmar).
+- Quanto um evento vai custar, inclusive com valores ainda desconhecidos.
+- Quantos meses a reserva cobre e quanto falta para recompor.
+
+## Backup
+
+Ajustes → Seus dados: backup completo em JSON e lançamentos em CSV. Para restaurar num banco **vazio**
+(por exemplo, um projeto Supabase novo depois das migrações):
+
+```bash
+DATABASE_URL=... npm run db:restaurar -- caminho/do/backup.json
+```
+
 ## Configurar o Supabase (uma vez)
 
 1. Crie um projeto gratuito em supabase.com, região **South America (São Paulo)**.
@@ -45,7 +67,7 @@ npm run lint
 ## Publicar na Vercel
 
 1. Importe o repositório na Vercel (plano Hobby).
-2. Cadastre as mesmas variáveis de ambiente; use a connection string do **Transaction pooler** (porta 6543) em `DATABASE_URL`.
+2. Cadastre as mesmas variáveis de ambiente; use a connection string do **Session pooler** (porta 5432) em `DATABASE_URL`.
 3. A cada push na `main`, a Vercel publica uma nova versão.
 
 ## Versionamento
@@ -56,7 +78,7 @@ SemVer (`MAJOR.MINOR.PATCH`). A versão vem do `package.json` e aparece no app. 
 
 ```
 src/
-  app/            telas e ações do servidor (entrar, inicio, contas, categorias, ajustes)
+  app/            telas e ações do servidor (inicio, planejamento, simulador, eventos, reserva, contas, cartões...)
   components/     componentes visuais (Mascote, BottomNav)
   db/             schema, cliente, seed
   lib/            regras puras: dinheiro, contas, validação, autenticação

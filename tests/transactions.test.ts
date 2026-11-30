@@ -32,9 +32,9 @@ describe("regras contábeis", () => {
 
 describe("estabelecimento e sugestão", () => {
   it("normaliza o nome", () => {
-    expect(merchantKey("Zig*Nosso Parque Bar")).toBe("nosso parque bar");
-    expect(merchantKey("IFD*Mc Donald S")).toBe("mc donald");
-    expect(merchantKey("Sympla Levels 2/3")).toBe("sympla levels");
+    expect(merchantKey("Zig*Bar Exemplo")).toBe("bar exemplo");
+    expect(merchantKey("IFD*Lanchonete Exemplo")).toBe("lanchonete exemplo");
+    expect(merchantKey("Ingressos Exemplo 2/3")).toBe("ingressos exemplo");
     expect(merchantKey("Armazém Urbano")).toBe("armazem urbano");
     expect(merchantKey("123 *")).toBeNull();
   });
@@ -43,7 +43,7 @@ describe("estabelecimento e sugestão", () => {
       { id: "rest", name: "Restaurantes" },
       { id: "bar", name: "Bares" },
     ];
-    expect(sugerirCategoria("Mc Donald S", [], cats)).toEqual({ categoryId: "rest", confianca: "media", origem: "palavra-chave" });
+    expect(sugerirCategoria("Lanchonete Exemplo", [], cats)).toEqual({ categoryId: "rest", confianca: "media", origem: "palavra-chave" });
     const regras = [{ merchantKey: "armazem urbano", categoryId: "bar", hits: 3 }];
     expect(sugerirCategoria("Armazem Urbano", regras, cats)?.confianca).toBe("alta");
     expect(sugerirCategoria("Armazem Urbano Barra", regras, cats)).toEqual({ categoryId: "bar", confianca: "media", origem: "aprendido" });
@@ -105,11 +105,11 @@ describe("repositório de lançamentos", () => {
   });
 
   it("gasto com VR reduz o VR e não o dinheiro livre", async () => {
-    await createTransaction(ctx.db, USER_A, lanc({ kind: "receita", accountId: ids.VR!, amount: "2.142,05", description: "Crédito Pluxee", categoryId: cat["Outras receitas"]! }));
-    await createTransaction(ctx.db, USER_A, lanc({ kind: "despesa", accountId: ids.VR!, amount: "42,90", description: "Mc Donald S", categoryId: cat.Restaurantes! }));
+    await createTransaction(ctx.db, USER_A, lanc({ kind: "receita", accountId: ids.VR!, amount: "1.980,00", description: "Crédito Pluxee", categoryId: cat["Outras receitas"]! }));
+    await createTransaction(ctx.db, USER_A, lanc({ kind: "despesa", accountId: ids.VR!, amount: "35,80", description: "Lanchonete Exemplo", categoryId: cat.Restaurantes! }));
     const s = await getBalanceSummary(ctx.db, USER_A);
     expect(s.livreCents).toBe(80000);
-    expect(s.beneficiosCents.vale_refeicao).toBe(209915);
+    expect(s.beneficiosCents.vale_refeicao).toBe(194420);
   });
 
   it("pendente e 'a confirmar' sem data não entram no saldo nem no mês", async () => {
