@@ -7,8 +7,9 @@ import { accountGroup } from "@/lib/accounts";
 import { requireUser } from "@/lib/auth";
 import { todayISO } from "@/lib/dates";
 import { deslocarMes, nomeMes } from "@/lib/mes";
-import { dataVencimento, somarMeses, vencimentoUtil } from "@/lib/card";
-import { sugerirGastoLivre } from "@/lib/planning";
+import { dataFechamento, dataVencimento, somarMeses, vencimentoUtil } from "@/lib/card";
+import { gastoUnicoNoCiclo, sugerirGastoLivre } from "@/lib/planning";
+import { parseBRL } from "@/lib/money";
 import { listAccounts } from "@/server/accounts";
 import { listCategoryTree } from "@/server/categories";
 import { faturaAberta, listCards } from "@/server/cards";
@@ -21,7 +22,7 @@ export const metadata: Metadata = { title: "Planejamento" };
 const CERTEZA = { certa: "Certa", provavel: "Provável", incerta: "Incerta" } as const;
 const STATUS = { previsto: "Previsto", confirmado: "Confirmado", realizado: "Pago", cancelado: "Cancelado" } as const;
 
-export default async function PlanejamentoPage({ searchParams }: { searchParams: Promise<{ cenario?: string }> }) {
+export default async function PlanejamentoPage({ searchParams }: { searchParams: Promise<{ cenario?: string; usarReserva?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;
   const cenario = lerCenario(sp.cenario);
@@ -37,16 +38,27 @@ export default async function PlanejamentoPage({ searchParams }: { searchParams:
   ]);
   const cartoes = contas.filter((c) => c.type === "cartao_credito" && !c.archived);
   const cartaoVerba = cartoes.find((c) => c.id === p.verba.cartaoId);
-  // Sugestão por cartão: a verba sai da conta nos vencimentos das faturas, da fatura aberta em diante
+  // Quanto da reserva você aceita usar (só para esta conta; não muda a reserva)
+  const usarReserva = Math.min(semVerba.reservaHojeCents, Math.max(0, parseBRL(sp.usarReserva ?? "") ?? 0));
+  const piso = semVerba.reservaHojeCents - usarReserva;
+  const menor = semVerba.serie.reduce((m, x) => (x.saldoCents < m.saldoCents ? x : m), semVerba.serie[0]!);
+  const usoMinimo = Math.max(0, semVerba.reservaHojeCents - menor.saldoCents);
+  // Por cartão: a verba sai da conta nos vencimentos das faturas, da fatura aberta em diante
   const sugestoes = cardsInfo
     .filter((c) => cartoes.some((x) => x.id === c.id))
     .map((c) => {
       const aberta = faturaAberta(c, hoje);
       const vencimentos = Array.from({ length: 12 }, (_, i) => vencimentoUtil(dataVencimento(somarMeses(aberta, i), c.closingDay, c.dueDay)));
-      return { id: c.id, nome: c.name, cents: sugerirGastoLivre(semVerba.serie, semVerba.reservaHojeCents, vencimentos) };
+      return {
+        id: c.id,
+        nome: c.name,
+        cents: sugerirGastoLivre(semVerba.serie, piso, vencimentos),
+        unicoCents: gastoUnicoNoCiclo(semVerba.serie, piso, vencimentos[0]!),
+        fecha: dataFechamento(aberta, c.closingDay),
+        vence: vencimentos[0]!,
+      };
     });
   const sugestao = sugestoes.find((x) => x.id === p.verba.cartaoId)?.cents ?? 0;
-  const fundoMes = semVerba.meses.find((m) => m.dinheiroFimCents < semVerba.reservaHojeCents);
   const usoPct = p.verba.fixoCents ? Math.min(100, Math.round((p.verba.usadoCents / p.verba.fixoCents) * 100)) : 0;
   const soltos = previstos.filter((x) => !x.eventId && x.status !== "cancelado" && x.status !== "realizado");
   const ativos = compromissos.filter((c) => c.active && (!c.endMonth || c.endMonth >= hoje.slice(0, 7)));
@@ -102,25 +114,50 @@ export default async function PlanejamentoPage({ searchParams }: { searchParams:
           </p>
         </section>
 
-        <Secao titulo="Definir a verba" className="lg:col-span-2">
-          <div className="text-sm">
-            <span>Sugestão por fatura:</span>
-            <ul className="mt-1 flex flex-col">
-              {sugestoes.map((x) => (
-                <li key={x.id} className="flex justify-between gap-2">
-                  <span>{x.nome}</span>
-                  <strong>{brl(x.cents)}</strong>
-                </li>
-              ))}
-            </ul>
-            <span className="hint block">O maior valor que não deixa o saldo em conta abaixo da reserva em nenhum dia dos próximos 12 meses. Vale para um cartão de cada vez.</span>
-          </div>
-          {sugestao === 0 && fundoMes && (
+        <Secao titulo="Quanto posso gastar" className="lg:col-span-2">
+          <form method="get" className="flex flex-wrap items-end gap-2">
+            <input type="hidden" name="cenario" value={cenario} />
+            <Campo rotulo="Aceito usar da reserva até" className="w-40">
+              <input name="usarReserva" inputMode="decimal" defaultValue={reais(usarReserva)} placeholder="0,00" className="input" />
+            </Campo>
+            <button className="btn">Calcular</button>
+          </form>
+          {usoMinimo > 0 ? (
             <p className="rounded-xl bg-warn-soft px-3 py-2 text-sm text-warn-text">
-              Mesmo sem gastos livres, o saldo fica abaixo da reserva no fim de {nomeMes(fundoMes.mes)} ({brl(fundoMes.dinheiroFimCents)} para {brl(semVerba.reservaHojeCents)} protegidos). Cadastre as
-              entradas que faltam ou diminua a reserva para abrir espaço.
+              Sem gastar mais nada, o saldo chega a {brl(menor.saldoCents)} em {dataCurta(menor.data)}: já usa {brl(usoMinimo)} da reserva de {brl(semVerba.reservaHojeCents)}.
+              {usarReserva < usoMinimo ? ` Para sobrar algo, aceite usar mais que ${brl(usoMinimo)} ou cadastre as entradas que faltam.` : ""}
             </p>
+          ) : (
+            <p className="hint">Sem gastar mais nada, o saldo nunca fica abaixo da reserva. O menor saldo previsto é {brl(menor.saldoCents)} em {dataCurta(menor.data)}.</p>
           )}
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs text-muted">
+                <th className="py-1.5 pr-2 font-semibold">Cartão</th>
+                <th className="py-1.5 pr-2 text-right font-semibold">Só neste ciclo</th>
+                <th className="py-1.5 text-right font-semibold">Todo mês</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sugestoes.map((x) => (
+                <tr key={x.id} className="border-t border-line">
+                  <td className="py-2 pr-2">
+                    {x.nome}
+                    <span className="hint block">
+                      fecha {dataCurta(x.fecha)}, vence {dataCurta(x.vence)}
+                    </span>
+                  </td>
+                  <td className="py-2 pr-2 text-right font-extrabold">{brl(x.unicoCents)}</td>
+                  <td className="py-2 text-right font-extrabold">{brl(x.cents)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="hint">
+            &quot;Só neste ciclo&quot;: quanto dá para gastar uma vez até a fatura fechar. &quot;Todo mês&quot;: verba fixa em cada fatura dos próximos 12 meses. Os dois mantêm o saldo em conta acima de {brl(piso)} (a reserva menos o que
+            você aceita usar). Vale para um cartão de cada vez.
+          </p>
+          <span className="text-sm font-bold">Definir a verba fixa</span>
           <FormAcao action={salvarVerba} botao="Salvar verba">
             <Campo rotulo="Valor por fatura" className="w-32">
               <input name="valor" inputMode="decimal" defaultValue={reais(p.verba.fixoCents) || reais(sugestao)} className="input" />
