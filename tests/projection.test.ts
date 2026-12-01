@@ -26,8 +26,19 @@ describe("regras do planejamento", () => {
     expect(parcelasDaCompra(490000, 4)).toEqual([122500, 122500, 122500, 122500]);
     // Price: 1.000 em 3x a 2% ao mês = 346,75
     expect(parcelasDaCompra(100000, 3, 2)).toEqual([34675, 34675, 34675]);
-    expect(sugerirGastoLivre([130000, 191500, 80000])).toBe(80000);
-    expect(sugerirGastoLivre([-100, 5000])).toBe(0);
+    const serie = [
+      { data: "2026-12-01", saldoCents: 200000 }, // antes da 1ª cobrança: não limita
+      { data: "2026-12-07", saldoCents: 380000 },
+      { data: "2027-01-07", saldoCents: 430000 },
+      { data: "2027-02-07", saldoCents: 600000 },
+    ];
+    const venc = ["2027-01-05", "2027-02-05", "2027-03-05"];
+    // reserva 3.000: jan tem folga de 1.300 para 1 cobrança; fev 3.000 para 2 cobranças (1.500 cada) → 1.300
+    expect(sugerirGastoLivre(serie, 300000, venc)).toBe(130000);
+    // saldo abaixo da reserva depois da 1ª cobrança → nada sobra
+    expect(sugerirGastoLivre(serie, 450000, venc)).toBe(0);
+    // arredonda para baixo a R$ 50
+    expect(sugerirGastoLivre([{ data: "2027-01-07", saldoCents: 312345 }], 300000, venc)).toBe(10000);
   });
 });
 

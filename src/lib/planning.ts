@@ -67,9 +67,21 @@ export function mesesEntre(inicio: string, n: number): string[] {
   return Array.from({ length: n }, (_, i) => somarMeses(inicio, i));
 }
 
-/** Sugestão de verba fixa de gastos livres: a menor sobra dos próximos meses (sem a verba), arredondada para baixo a R$ 50. */
-export function sugerirGastoLivre(sobrasSemVerba: number[]): number {
-  if (sobrasSemVerba.length === 0) return 0;
-  const menor = Math.min(...sobrasSemVerba);
-  return menor <= 0 ? 0 : Math.floor(menor / 5000) * 5000;
+/**
+ * Sugestão de verba fixa de gastos livres por fatura: o maior valor que, cobrado em cada fatura do cartão
+ * (nas datas de vencimento), não deixa o saldo em conta cair abaixo da reserva em nenhum dia da projeção.
+ * `serie` é o saldo dia a dia projetado SEM a verba. Dias antes do primeiro vencimento não limitam (a verba
+ * ainda não foi cobrada); folga acumulada em meses bons pode cobrir meses apertados.
+ * Arredondada para baixo a R$ 50; nunca negativa.
+ */
+export function sugerirGastoLivre(serie: { data: string; saldoCents: number }[], reservaCents: number, vencimentos: string[]): number {
+  const datas = [...vencimentos].sort();
+  let teto = Infinity;
+  for (const ponto of serie) {
+    const cobrancas = datas.filter((d) => d <= ponto.data).length;
+    if (cobrancas === 0) continue;
+    teto = Math.min(teto, (ponto.saldoCents - reservaCents) / cobrancas);
+  }
+  if (!Number.isFinite(teto) || teto <= 0) return 0;
+  return Math.floor(teto / 5000) * 5000;
 }
