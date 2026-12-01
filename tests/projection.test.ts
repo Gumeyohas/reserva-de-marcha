@@ -1,7 +1,7 @@
 // Cenário sintético equivalente ao de referência da auditoria (valores fictícios; a estrutura é a mesma).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seedUser } from "@/db/seed";
-import { enesimoDiaUtil, entraNoCenario, ocorrenciaNoMes, parcelasDaCompra, sugerirGastoLivre } from "@/lib/planning";
+import { enesimoDiaUtil, entraNoCenario, gastoUnicoNoCiclo, ocorrenciaNoMes, parcelasDaCompra, sugerirGastoLivre } from "@/lib/planning";
 import { accountInput, installmentInput, transactionInput } from "@/lib/validation";
 import { createAccount } from "@/server/accounts";
 import { createInstallmentPlan } from "@/server/cards";
@@ -37,6 +37,11 @@ describe("regras do planejamento", () => {
     expect(sugerirGastoLivre(serie, 300000, venc)).toBe(130000);
     // saldo abaixo da reserva depois da 1ª cobrança → nada sobra
     expect(sugerirGastoLivre(serie, 450000, venc)).toBe(0);
+    // Aceitar usar R$ 1.500 de uma reserva de 4.500 = piso de 3.000 (mesmo resultado do primeiro caso)
+    expect(sugerirGastoLivre(serie, 450000 - 150000, venc)).toBe(130000);
+    // Gasto único no ciclo aberto: a menor folga a partir do 1º vencimento (jan: 4.300 − 3.000)
+    expect(gastoUnicoNoCiclo(serie, 300000, "2027-01-05")).toBe(130000);
+    expect(gastoUnicoNoCiclo(serie, 450000, "2027-01-05")).toBe(0);
     // arredonda para baixo a R$ 50
     expect(sugerirGastoLivre([{ data: "2027-01-07", saldoCents: 312345 }], 300000, venc)).toBe(10000);
   });

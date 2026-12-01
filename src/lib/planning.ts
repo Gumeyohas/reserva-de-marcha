@@ -85,3 +85,14 @@ export function sugerirGastoLivre(serie: { data: string; saldoCents: number }[],
   if (!Number.isFinite(teto) || teto <= 0) return 0;
   return Math.floor(teto / 5000) * 5000;
 }
+
+/**
+ * Gasto único no ciclo aberto do cartão (pago no primeiro vencimento): o maior valor que não deixa o saldo
+ * abaixo do piso em nenhum dia a partir desse vencimento. Arredondado para baixo a R$ 50; nunca negativo.
+ */
+export function gastoUnicoNoCiclo(serie: { data: string; saldoCents: number }[], pisoCents: number, primeiroVencimento: string): number {
+  const pontos = serie.filter((x) => x.data >= primeiroVencimento);
+  if (pontos.length === 0) return 0;
+  const folga = Math.min(...pontos.map((x) => x.saldoCents - pisoCents));
+  return folga <= 0 ? 0 : Math.floor(folga / 5000) * 5000;
+}

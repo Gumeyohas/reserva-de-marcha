@@ -2,6 +2,17 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.9.3] — 2026-11-30
+
+### Novo
+- **Quanto posso gastar** (Planejamento): você informa quanto aceita usar da reserva, e o app mostra, para cada
+  cartão:
+  - "Só neste ciclo": quanto dá para gastar uma vez até a fatura fechar;
+  - "Todo mês": a verba fixa por fatura.
+
+  Os dois mantêm o saldo em conta acima da reserva menos o que você aceita usar. A tela também diz quanto da
+  reserva já será usado mesmo sem gastar mais nada, e em que dia isso acontece.
+
 ## [0.9.2] — 2026-11-30
 
 ### Corrigido

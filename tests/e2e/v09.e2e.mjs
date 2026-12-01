@@ -95,11 +95,16 @@ try {
   await comp.getByRole("button", { name: "Salvar compromisso" }).click();
   await aviso("Compromisso salvo");
   await page.locator("#compromissos ul li").getByText("Academia", { exact: true }).waitFor();
-  // Sugestão por cartão: R$ 5.000 em conta e R$ 2.000 de reserva dão R$ 3.000 de folga; sem renda, com a academia
-  // (R$ 120) em cada uma das 11 faturas que vencem na projeção: (3.000 − 11 × 120) ÷ 11 = 152,72 → R$ 150
-  assert.match(await page.locator("section[aria-label='Definir a verba']").innerText(), /Cartão Teste\s*R\$\s*150,00/);
-  await page.fill("section[aria-label='Definir a verba'] input[name=valor]", "800,00");
-  await page.selectOption("section[aria-label='Definir a verba'] select[name=cardId]", { label: "Cartão Teste" });
+  // Sugestão por cartão: R$ 5.000 em conta e R$ 2.000 de reserva dão R$ 3.000 de folga; sem renda e com a academia
+  // (R$ 120) em cada fatura, a verba fixa que cabe é R$ 150
+  assert.match(await page.locator("section[aria-label='Quanto posso gastar']").innerText(), /Cartão Teste[\s\S]*?R\$\s*150,00/);
+  // Aceitando usar R$ 1.000 da reserva, a folga sobe para R$ 4.000: a verba fixa sobe para R$ 250 e o gasto único neste ciclo é R$ 2.800
+  await page.fill("input[name=usarReserva]", "1.000,00");
+  await page.getByRole("button", { name: "Calcular" }).click();
+  await page.waitForURL(/usarReserva=/);
+  assert.match(await page.locator("section[aria-label='Quanto posso gastar']").innerText(), /Cartão Teste[\s\S]*?R\$\s*2\.800,00\s*R\$\s*250,00/);
+  await page.fill("section[aria-label='Quanto posso gastar'] input[name=valor]", "800,00");
+  await page.selectOption("section[aria-label='Quanto posso gastar'] select[name=cardId]", { label: "Cartão Teste" });
   await page.getByRole("button", { name: "Salvar verba" }).click();
   await aviso("Verba salva");
   await ir("/planejamento");
