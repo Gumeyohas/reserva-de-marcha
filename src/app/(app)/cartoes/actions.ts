@@ -6,7 +6,7 @@ import { db } from "@/db/client";
 import { requireUser } from "@/lib/auth";
 import { faturaDaCompra } from "@/lib/card";
 import { firstError, formToObject, installmentInput, settingsInput } from "@/lib/validation";
-import { anteciparParcelas, createInstallmentPlan, listCards, setNetIncome } from "@/server/cards";
+import { anteciparParcelas, corrigirPagasAntes, createInstallmentPlan, listCards, setNetIncome } from "@/server/cards";
 import { parseBRL } from "@/lib/money";
 import { DomainError } from "@/server/errors";
 
@@ -59,4 +59,19 @@ export async function anteciparAction(_prev: FormState, form: FormData): Promise
   }
   for (const p of ["/cartoes", "/inicio", "/planejamento", "/orcamento"]) revalidatePath(p, p === "/cartoes" ? "layout" : "page");
   return { ok: true, message: "Parcelas antecipadas" };
+}
+
+/** Corrigir quantas parcelas já tinham sido pagas antes do app. */
+export async function corrigirPagasAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const n = Number(String(form.get("pagasAntes") ?? "").trim());
+  try {
+    await corrigirPagasAntes(db, user.id, String(form.get("planId") ?? ""), n);
+  } catch (err) {
+    if (err instanceof DomainError) return { ok: false, message: err.message };
+    console.error(err);
+    return { ok: false, message: "Não foi possível corrigir. Tente de novo." };
+  }
+  for (const p of ["/cartoes", "/inicio", "/planejamento", "/orcamento", "/contas"]) revalidatePath(p, p === "/cartoes" ? "layout" : "page");
+  return { ok: true, message: "Parcelas corrigidas" };
 }

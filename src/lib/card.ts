@@ -110,3 +110,9 @@ export function mesDeVencimento(fatura: string, diaFechamento: number, diaVencim
 export function faturaQueVenceEm(mesVenc: string, diaFechamento: number, diaVencimento: number): string {
   return diaVencimento > diaFechamento ? mesVenc : somarMeses(mesVenc, -1);
 }
+
+/** Quantas parcelas caem em faturas que já venceram (sugestão de "pagas antes do app"). A fatura fechada que ainda vai vencer não conta. */
+export function parcelasJaVencidas(parcelas: number, primeiraFatura: string, diaFechamento: number, diaVencimento: number, hoje: string): number {
+  const vencidas = cronograma({ totalCents: 1, parcelas, primeiraFatura, pagasAntes: 0 }).filter((p) => vencimentoUtil(dataVencimento(p.fatura, diaFechamento, diaVencimento)) < hoje).length;
+  return Math.min(parcelas - 1, vencidas);
+}
