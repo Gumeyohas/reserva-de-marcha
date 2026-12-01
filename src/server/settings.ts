@@ -15,6 +15,8 @@ export const getSettings = cache(async function getSettings(db: DB, userId: stri
     savingsGoalCents: s?.savingsGoalCents ?? PADRAO.savingsGoalCents,
     freeSpendingCents: s?.freeSpendingCents ?? null,
     freeSpendingCardId: s?.freeSpendingCardId ?? null,
+    captureTokenHint: s?.captureTokenHint ?? null,
+    dailyBrief: s?.dailyBrief ?? true,
   };
 });
 
@@ -27,6 +29,7 @@ export async function setSettings(
     savingsGoalCents: number | null;
     freeSpendingCents: number | null;
     freeSpendingCardId: string | null;
+    dailyBrief: boolean;
   }>,
 ) {
   await db

@@ -6,7 +6,9 @@ export const metadata: Metadata = {
   title: { default: "Reserva de Marcha", template: "%s · Reserva de Marcha" },
   description: "Gestão financeira pessoal: saiba quanto tem, quanto pode gastar e quantos meses sua reserva aguenta.",
   manifest: "/manifest.webmanifest",
-  icons: { icon: "/icon.svg" },
+  icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
+  // Instalado na tela de início do iPhone: abre como app (necessário para notificações no iOS)
+  appleWebApp: { capable: true, title: "Marcha", statusBarStyle: "black-translucent" },
   robots: { index: false, follow: false },
 };
 

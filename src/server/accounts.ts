@@ -22,6 +22,7 @@ export const listAccounts = cache(async function listAccounts(db: DB, userId: st
       archived: accounts.archived,
       openingBalanceCents: accounts.openingBalanceCents,
       openingDate: accounts.openingDate,
+      walletName: accounts.walletName,
       creditLimitCents: accounts.creditLimitCents,
       closingDay: accounts.closingDay,
       dueDay: accounts.dueDay,

@@ -2,6 +2,40 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.10.0] — 2026-12-01
+
+### Novo
+- **Apple Pay pelo Atalho do iPhone** (Ajustes → Automação):
+  - Uma automação do app Atalhos manda cada compra por aproximação para `/api/capturar`.
+  - O app lança a compra na conta ligada ao nome do cartão na Carteira e responde quanto ainda pode gastar até
+    a fatura fechar.
+  - A chave é pessoal, aparece uma vez e só o hash fica guardado. Dá para trocar ou desligar.
+  - Repetições do Atalho em até 15 minutos não duplicam a compra.
+  - Compra sem categoria aprendida fica "a confirmar".
+  - A importação da fatura continua reconhecendo essas compras como já lançadas.
+- **Resumo diário no app**: todo dia por volta das 7h (Vercel Cron), o app monta o resumo com:
+  - quanto ainda pode gastar;
+  - o que vence nos próximos 3 dias;
+  - alertas de caixa e de reserva;
+  - gastos de ontem;
+  - lançamentos para conferir;
+  - a categoria gastando acima do normal para a altura do mês;
+  - parcelamentos que terminam.
+
+  O resumo aparece no Início e chega como **notificação** (Web Push, sem custo) nos aparelhos inscritos.
+  No iPhone, funciona com o app instalado na tela de início.
+- Ícones PNG e metadados para instalar o app na tela de início do iPhone.
+
+### Mudou
+- O cron diário passou a ser `/api/resumo-diario`, às 7h de Brasília. Ele também mantém o Supabase ativo.
+- O backup não leva a chave do Atalho.
+
+### Banco
+- Migração 0009:
+  - tabelas `push_subscriptions` e `daily_briefs`, com RLS;
+  - coluna `accounts.wallet_name`;
+  - colunas `user_settings.capture_token_hash`, `capture_token_hint` e `daily_brief`.
+
 ## [0.9.3] — 2026-11-30
 
 ### Novo

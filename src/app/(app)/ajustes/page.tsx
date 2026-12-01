@@ -164,6 +164,16 @@ export default async function AjustesPage() {
             />
           </Grupo>
 
+          <Grupo titulo="Automação">
+            <Link href="/ajustes/automacao" className="flex min-h-12 items-center justify-between gap-3 px-4 py-3">
+              <span className="flex flex-col">
+                <span className="text-[15px] font-semibold">Apple Pay e resumo diário</span>
+                <span className="text-xs text-muted">Compras por aproximação entram sozinhas; resumo das 7h com notificação</span>
+              </span>
+              <span className="text-sm font-bold text-accent">{cfg.captureTokenHint ? "Ligado" : "Configurar"}</span>
+            </Link>
+          </Grupo>
+
           <Grupo titulo="Seus dados">
             <a href="/api/exportar?formato=json" className="flex min-h-12 items-center justify-between gap-3 px-4 py-3" download>
               <span className="flex flex-col">
