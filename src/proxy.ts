@@ -21,7 +21,7 @@ export async function proxy(request: NextRequest) {
 
   const path = request.nextUrl.pathname;
   // Login, "esqueci minha senha" e o destino do link do e-mail ficam abertos
-  const isPublic = path.startsWith("/entrar") || path.startsWith("/auth/") || path === "/api/manter-ativo";
+  const isPublic = path.startsWith("/entrar") || path.startsWith("/auth/") || path === "/api/manter-ativo" || path === "/api/capturar" || path === "/api/resumo-diario";
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = "/entrar";
@@ -31,5 +31,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.svg|icon.svg|manifest.webmanifest).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.svg|icon.svg|icon-192.png|icon-512.png|apple-touch-icon.png|manifest.webmanifest|sw.js).*)"],
 };

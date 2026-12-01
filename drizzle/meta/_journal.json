@@ -64,6 +64,13 @@
       "when": 1796065320498,
       "tag": "0008_planejamento",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796121718311,
+      "tag": "0009_avisos",
+      "breakpoints": true
     }
   ]
 }

@@ -41,6 +41,8 @@ export async function exportarDados(db: DB, userId: string, versaoApp: string): 
   const tabelas = {} as Backup["tabelas"];
   for (const [nome, t] of Object.entries(TABELAS) as [NomeTabela, PgTable & { userId: typeof s.accounts.userId }][]) {
     tabelas[nome] = (await db.select().from(t).where(eq(t.userId, userId))) as Record<string, unknown>[];
+    // A chave do Atalho não vai para o backup: depois de restaurar, gere outra em Ajustes
+    if (nome === "user_settings") for (const r of tabelas[nome]) { r.captureTokenHash = null; r.captureTokenHint = null; }
   }
   return { app: "reserva-de-marcha", versaoBackup: VERSAO_BACKUP, versaoApp, exportadoEm: new Date().toISOString(), tabelas };
 }

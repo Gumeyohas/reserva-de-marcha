@@ -74,6 +74,8 @@ export const accounts = pgTable(
     type: accountType("type").notNull(),
     openingBalanceCents: bigint("opening_balance_cents", { mode: "number" }).notNull().default(0),
     openingDate: date("opening_date", { mode: "string" }),
+    /** Nome do cartão na Carteira do iPhone (liga as compras do Apple Pay a esta conta). */
+    walletName: text("wallet_name"),
     // Só cartão de crédito
     creditLimitCents: bigint("credit_limit_cents", { mode: "number" }),
     closingDay: smallint("closing_day"),
@@ -297,6 +299,12 @@ export const userSettings = pgTable("user_settings", {
   freeSpendingCents: bigint("free_spending_cents", { mode: "number" }),
   /** Cartão onde os gastos livres costumam cair (a verba é projetada nele). */
   freeSpendingCardId: uuid("free_spending_card_id"),
+  /** Chave do Atalho do Apple Pay: só o hash fica guardado; a chave aparece uma vez na tela. */
+  captureTokenHash: text("capture_token_hash"),
+  /** Últimos caracteres da chave, para reconhecer qual está em uso. */
+  captureTokenHint: text("capture_token_hint"),
+  /** Resumo diário com notificação (padrão ligado). */
+  dailyBrief: boolean("daily_brief").notNull().default(true),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -546,3 +554,41 @@ export type TransactionKind = (typeof transactionKind.enumValues)[number];
 export type PaymentMethod = (typeof paymentMethod.enumValues)[number];
 export type Attachment = typeof attachments.$inferSelect;
 export type InstallmentPlan = typeof installmentPlans.$inferSelect;
+
+// ---------------------------------------------------------------- v0.10: notificações e resumo diário
+
+/** Aparelhos inscritos para receber notificações (Web Push). */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull(),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    /** Descrição do aparelho (navegador e sistema), para a lista em Ajustes. */
+    device: text("device"),
+    lastOkAt: timestamp("last_ok_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("push_subscriptions_endpoint").on(t.endpoint), index("push_subscriptions_user_idx").on(t.userId)],
+);
+
+/** Resumo do dia: gerado pela manhã, mostrado no Início e enviado como notificação. */
+export const dailyBriefs = pgTable(
+  "daily_briefs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull(),
+    date: date("date", { mode: "string" }).notNull(),
+    title: text("title").notNull(),
+    /** Itens do resumo: { tipo, texto, tom, href }. */
+    items: jsonb("items").notNull(),
+    sentCount: integer("sent_count").notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("daily_briefs_user_date").on(t.userId, t.date)],
+);
+
+export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;
+export type DailyBrief = typeof dailyBriefs.$inferSelect;

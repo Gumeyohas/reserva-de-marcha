@@ -35,7 +35,7 @@ npm run lint
 ```
 
 Testes de ponta a ponta no navegador (Playwright, Auth falso e Postgres em memória, só dados fictícios):
-veja [tests/e2e/README.md](tests/e2e/README.md). Suítes: `v09` (planejamento, verba, simulador, eventos,
+veja [tests/e2e/README.md](tests/e2e/README.md). Suítes: `v10` (Apple Pay e resumo diário), `v09` (planejamento, verba, simulador, eventos,
 reserva, exportação), `v07` (layout, benefícios, orçamento), `inicio`, `reset-senha` e `importar`.
 
 ## O que o app responde
@@ -46,6 +46,29 @@ reserva, exportação), `v07` (layout, benefícios, orçamento), `inicio`, `rese
 - Se uma compra cabe, e se é melhor à vista ou parcelada (Simulador; nada é gravado sem confirmar).
 - Quanto um evento vai custar, inclusive com valores ainda desconhecidos.
 - Quantos meses a reserva cobre e quanto falta para recompor.
+
+## Notificações e Apple Pay (v0.10)
+
+As notificações usam Web Push, que é gratuito. Para isso, o app precisa de um par de chaves VAPID. Gere as chaves uma vez:
+
+```bash
+npx web-push generate-vapid-keys
+```
+
+Cadastre na Vercel (Settings → Environment Variables, ambiente Production) e faça um novo deploy:
+
+| Variável | Valor |
+|---|---|
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | a chave pública |
+| `VAPID_PRIVATE_KEY` | a chave privada (não compartilhe) |
+| `VAPID_SUBJECT` | `mailto:` seguido de um e-mail seu |
+| `CRON_SECRET` | um texto aleatório; a Vercel envia esse valor ao chamar o cron |
+
+No iPhone, as notificações só funcionam com o app instalado: Safari → Compartilhar → Adicionar à Tela de
+Início. Abra o app pelo ícone, vá em Ajustes → Automação e ligue as notificações.
+
+A captura do Apple Pay está em Ajustes → Automação. Lá você cria a chave, liga os cartões pelo nome na Carteira
+e segue o passo a passo do app Atalhos.
 
 ## Backup
 
