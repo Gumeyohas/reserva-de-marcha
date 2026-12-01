@@ -150,7 +150,7 @@ type Efeito = { kind: string; accountId: string; toAccountId: string | null; amo
  * Um lançamento antigo registrado depois não pode mexer no saldo de novo — o saldo inicial compensa.
  * `sinal` +1 ao criar, −1 ao excluir (desfaz a compensação).
  */
-async function compensarSaldoConferido(db: DB, userId: string, t: Efeito, sinal: 1 | -1) {
+export async function compensarSaldoConferido(db: DB, userId: string, t: Efeito, sinal: 1 | -1) {
   if (!t.date || t.status !== "pago") return;
   const efeitos: [string, number][] =
     t.kind === "receita" ? [[t.accountId, t.amountCents]] : t.kind === "despesa" ? [[t.accountId, -t.amountCents]] : [[t.accountId, -t.amountCents], [t.toAccountId!, t.amountCents]];

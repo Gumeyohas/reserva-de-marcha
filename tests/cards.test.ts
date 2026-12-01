@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seedUser } from "@/db/seed";
 import { accountInput, installmentInput, transactionInput } from "@/lib/validation";
 import { createAccount, listAccounts } from "@/server/accounts";
-import { commitments, createInstallmentPlan, getStatement, listCards, listSubscriptions, setNetIncome } from "@/server/cards";
+import { commitments, corrigirPagasAntes, createInstallmentPlan, getStatement, listCards, listSubscriptions, setNetIncome } from "@/server/cards";
+import { parcelasJaVencidas } from "@/lib/card";
 import { DomainError } from "@/server/errors";
 import { listInstitutions } from "@/server/institutions";
 import { createTransaction, deleteTransaction, monthSummary, updateTransaction } from "@/server/transactions";
@@ -101,5 +102,47 @@ describe("cartões, faturas e parcelas", () => {
       createInstallmentPlan(ctx.db, USER_B, installmentInput.parse({ accountId: cartao, description: "x", valor: "100", parcelas: "2", date: "2026-11-01" })),
     ).rejects.toThrow("Cartão não encontrado");
     expect((await listAccounts(ctx.db, USER_B)).length).toBe(0);
+  });
+});
+
+describe("parcelas pagas antes do app (fatura fechada que ainda vai vencer)", () => {
+  // Cartão fictício que fecha dia 26 e vence dia 5; hoje é 30/11: a fatura fechada em 26/11 vence em 05/12 e não está paga
+  let ctx: Awaited<ReturnType<typeof createTestDb>>;
+  let cartao = "";
+  const hoje = "2026-11-30";
+  // usuário próprio: o seed guarda em memória quem já foi preparado
+  const USER_C = "00000000-0000-4000-8000-0000000000c1";
+
+  beforeAll(async () => {
+    ctx = await createTestDb();
+    await seedUser(ctx.db, USER_C);
+    const inst = (await listInstitutions(ctx.db, USER_C))[0]!.id;
+    cartao = (await createAccount(ctx.db, USER_C, accountInput.parse({ name: "Cartão 26/5", institutionId: inst, type: "cartao_credito", creditLimit: "10.000,00", closingDay: "26", dueDay: "5", openingBalance: "500,00", openingDate: hoje }))).id;
+  });
+  afterAll(() => ctx.close());
+
+  it("sugere só as parcelas de faturas já vencidas", () => {
+    // compra 20/07 em 10x: 1ª fatura fecha 26/07 (vence 05/08); vencidas: ago, set, out, nov = 4
+    expect(parcelasJaVencidas(10, "2026-07", 26, 5, hoje)).toBe(4);
+    // compra 31/07: 1ª fatura fecha 26/08 (vence 05/09); vencidas: set, out, nov = 3
+    expect(parcelasJaVencidas(10, "2026-08", 26, 5, hoje)).toBe(3);
+    // no dia seguinte ao vencimento (dia útil), a parcela de dezembro passa a contar
+    expect(parcelasJaVencidas(10, "2026-07", 26, 5, "2026-12-08")).toBe(5);
+  });
+
+  it("corrigir as pagas devolve a parcela à fatura que vence e mantém o saldo de hoje", async () => {
+    const saldo = async () => (await listAccounts(ctx.db, USER_C)).find((a) => a.id === cartao)!.balanceCents;
+    const antes = await saldo();
+    const p = await createInstallmentPlan(ctx.db, USER_C, installmentInput.parse({ accountId: cartao, description: "Relógio A", valor: "2.000,00", parcelas: "10", date: "2026-07-20", pagasAntes: "5" }));
+    // compra anterior ao saldo conferido: o saldo de hoje não muda
+    expect(await saldo()).toBe(antes);
+    const nov = async () => (await getStatement(ctx.db, USER_C, cartao, "2026-11", hoje)).itens.find((i) => i.tipo === "parcela");
+    expect(await nov()).toBeUndefined();
+    await corrigirPagasAntes(ctx.db, USER_C, p.id, 4);
+    expect(await nov()).toMatchObject({ parcela: "5/10", valorCents: 20000 });
+    expect((await getStatement(ctx.db, USER_C, cartao, "2026-12", hoje)).itens.find((i) => i.tipo === "parcela")).toMatchObject({ parcela: "6/10" });
+    expect(await saldo()).toBe(antes);
+    await expect(corrigirPagasAntes(ctx.db, USER_C, p.id, 10)).rejects.toThrow(DomainError);
+    await expect(corrigirPagasAntes(ctx.db, USER_B, p.id, 3)).rejects.toThrow(DomainError);
   });
 });

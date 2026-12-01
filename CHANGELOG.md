@@ -2,6 +2,20 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.9.1] — 2026-11-30
+
+### Corrigido
+- **Compra parcelada antiga:** a sugestão de "parcelas já pagas" contava como paga a parcela da fatura já
+  fechada que ainda vai vencer. Com isso, ela sumia dessa fatura e tudo andava uma fatura para a frente.
+  Agora só contam as faturas que já venceram (no dia útil).
+- O formulário de compra parcelada mostra e pede a fatura pelo mês do **vencimento**, como no resto do app.
+- Compra parcelada antiga registrada depois do saldo conferido do cartão não altera mais o saldo de hoje.
+  Isso vale também ao antecipar parcelas.
+
+### Novo
+- Cartões → parcelamento → **Corrigir parcelas pagas**: ajusta quantas parcelas já estavam pagas antes do app,
+  sem precisar excluir e cadastrar de novo.
+
 ## [0.9.0] — 2026-11-30
 
 ### Novo

@@ -12,7 +12,7 @@ import {
 } from "@/server/cards";
 import { FormAcao } from "@/components/FormAcao";
 import { somarMeses } from "@/lib/card";
-import { anteciparAction } from "./actions";
+import { anteciparAction, corrigirPagasAction } from "./actions";
 import { nomeFatura, nomeFaturaDoCartao, SITUACAO } from "./ui";
 
 export const metadata: Metadata = { title: "Cartões" };
@@ -222,32 +222,77 @@ export default async function CartoesPage() {
                     </Link>
                     {(() => {
                       const card = cards.find((c) => c.id === p.accountId);
-                      if (!card || p.restantes < 2) return null;
+                      if (!card) return null;
                       const aberta = faturaAberta(card, hoje);
                       return (
                         <details className="px-4 pb-3">
-                          <summary className="hint cursor-pointer">Antecipar as parcelas restantes</summary>
-                          <FormAcao action={anteciparAction} botao="Antecipar" primario={false} className="mt-2">
+                          <summary className="hint cursor-pointer">
+                            Corrigir parcelas pagas ou antecipar
+                          </summary>
+                          <FormAcao
+                            action={corrigirPagasAction}
+                            botao="Corrigir"
+                            primario={false}
+                            className="mt-2"
+                          >
                             <input type="hidden" name="planId" value={p.id} />
-                            <label className="field">
-                              Na fatura de
-                              <select name="fatura" className="input">
-                                {[0, 1].map((i) => {
-                                  const f = somarMeses(aberta, i);
-                                  return (
-                                    <option key={f} value={f}>
-                                      {nomeFaturaDoCartao(card, f, true)}
-                                    </option>
-                                  );
-                                })}
-                              </select>
-                            </label>
-                            <label className="field w-32">
-                              Desconto
-                              <input name="desconto" inputMode="decimal" className="input" placeholder="0,00" />
+                            <label className="field w-48">
+                              Parcelas pagas antes do app
+                              <input
+                                name="pagasAntes"
+                                type="number"
+                                min={0}
+                                max={p.installments - 1}
+                                defaultValue={p.paidBefore}
+                                className="input"
+                              />
                             </label>
                           </FormAcao>
-                          <p className="hint mt-1">As parcelas a partir dessa fatura viram uma só, com o desconto que o banco der.</p>
+                          <p className="hint mt-1">
+                            Conte só as faturas que já venceram e foram pagas.
+                          </p>
+                          {p.restantes >= 2 && (
+                            <>
+                              <FormAcao
+                                action={anteciparAction}
+                                botao="Antecipar"
+                                primario={false}
+                                className="mt-3"
+                              >
+                                <input
+                                  type="hidden"
+                                  name="planId"
+                                  value={p.id}
+                                />
+                                <label className="field">
+                                  Na fatura de
+                                  <select name="fatura" className="input">
+                                    {[0, 1].map((i) => {
+                                      const f = somarMeses(aberta, i);
+                                      return (
+                                        <option key={f} value={f}>
+                                          {nomeFaturaDoCartao(card, f, true)}
+                                        </option>
+                                      );
+                                    })}
+                                  </select>
+                                </label>
+                                <label className="field w-32">
+                                  Desconto
+                                  <input
+                                    name="desconto"
+                                    inputMode="decimal"
+                                    className="input"
+                                    placeholder="0,00"
+                                  />
+                                </label>
+                              </FormAcao>
+                              <p className="hint mt-1">
+                                As parcelas a partir dessa fatura viram uma só,
+                                com o desconto que o banco der.
+                              </p>
+                            </>
+                          )}
                         </details>
                       );
                     })()}
