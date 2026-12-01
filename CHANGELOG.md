@@ -2,6 +2,16 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.9.2] — 2026-11-30
+
+### Corrigido
+- **Sugestão da verba de gastos livres:** antes, ela era a menor sobra mensal. Bastava um mês negativo
+  (por exemplo, com faturas já fechadas que a verba nem afeta) para a sugestão ir a zero. Agora ela é o maior
+  valor por fatura que não deixa o saldo em conta abaixo da reserva em nenhum dia dos próximos 12 meses.
+  A conta usa as datas em que cada fatura do cartão vence, e a folga de meses bons cobre os apertados.
+- A sugestão aparece para cada cartão. Quando é zero porque o saldo já fica abaixo da reserva mesmo sem
+  gastos livres, a tela diz em que mês isso acontece.
+
 ## [0.9.1] — 2026-11-30
 
 ### Corrigido
